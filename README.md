@@ -1,0 +1,53 @@
+# Mailboxes
+
+A Spigot/Paper plugin (1.20+) for designating storage containers as mailboxes with chat notifications.
+
+## Features
+
+- Supports chests, double chests, barrels, and all shulker box variants.
+- Sends a chat notification when another player deposits items into a mailbox while the owner is online.
+- Sends a chat notification on login when a mailbox has items inside.
+- Configurable notification cooldown and sound effects.
+- Protection against unauthorized breaking, explosions, pistons, entity block changes, hopper extraction, and optional item removal (`prevent-mail-theft`).
+- Admin support for setting, inspecting, and removing other players' mailboxes.
+- Persistent YAML storage (`mailboxes.yml`).
+
+## Commands
+
+- `/mailbox set [player]` - Designate the container you are looking at (within 5 blocks) as a mailbox.
+- `/mailbox remove [player]` - Remove a mailbox designation.
+- `/mailbox info [player]` - View mailbox location, type, and item count.
+- `/mailbox reload` - Reload `config.yml`.
+- `/mailbox help` - Show command help.
+
+Aliases: `/mb`, `/postbox`
+
+## Permissions
+
+- `mailbox.use` (default: `true`) - Use `/mailbox set`, `/mailbox remove`, and `/mailbox info` for your own mailbox.
+- `mailbox.admin` (default: `op`) - Reload configuration and manage other players' mailboxes.
+- `mailbox.bypass` (default: `op`) - Break mailboxes belonging to other players.
+
+## Building
+
+Requires Java 17+.
+
+```bash
+mvn clean package
+```
+
+Output JAR: `target/mailboxes-1.0.0.jar`
+
+## Installation
+
+1. Copy `target/mailboxes-1.0.0.jar` into your server's `plugins/` directory.
+2. Start or restart the server.
+3. Edit `plugins/Mailboxes/config.yml` as needed and run `/mailbox reload`.
+
+## License
+
+Licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+## AI Disclosure
+
+Generative AI tools were used during the development of this project to assist with code generation, debugging, and documentation. All AI-generated outputs were reviewed, tested, and modified by the maintainer(s) to ensure accuracy, security, and quality.

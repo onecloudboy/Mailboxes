@@ -1,0 +1,24 @@
+name: Mailboxes
+version: '${project.version}'
+main: com.mailboxes.MailboxPlugin
+api-version: '1.20'
+description: Container mailboxes with chat notifications.
+author: onecloudboy
+commands:
+  mailbox:
+    description: Mailbox management command.
+    aliases:
+      - mb
+      - postbox
+    permission: mailbox.use
+    usage: /mailbox <set|remove|info|reload|help> [player]
+permissions:
+  mailbox.use:
+    description: Allows players to designate, inspect, and remove their mailbox.
+    default: true
+  mailbox.admin:
+    description: Allows reloading configuration and managing other players' mailboxes.
+    default: op
+  mailbox.bypass:
+    description: Allows breaking mailboxes belonging to other players.
+    default: op
