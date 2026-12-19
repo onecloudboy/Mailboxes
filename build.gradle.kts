@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.mailboxes"
-version = "1.0.0-26.2"
+version = "1.0.1-26.2"
 
 repositories {
     mavenCentral()
