@@ -36,11 +36,11 @@ Requires Java 25+.
 mvn clean package
 ```
 
-Output JAR: `target/mailboxes-1.0.1-26.2.jar`
+Output JAR: `target/mailboxes-1.0.2-26.2.jar`
 
 ## Installation
 
-1. Copy `target/mailboxes-1.0.1-26.2.jar` into your server's `plugins/` directory.
+1. Copy `target/mailboxes-1.0.2-26.2.jar` into your server's `plugins/` directory.
 2. Start or restart the server.
 3. Edit `plugins/Mailboxes/config.yml` as needed and run `/mailbox reload`.
 

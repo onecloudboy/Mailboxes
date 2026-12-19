@@ -202,19 +202,20 @@ public class Mailbox {
     }
 
     public boolean hasItems() {
-        Inventory inventory = getInventoryIfLoaded();
+        Inventory inventory = getInventory();
         if (inventory == null) {
-            inventory = getInventory();
+            return false;
         }
-        return countItemsInInventory(inventory) > 0;
+        for (ItemStack item : inventory.getContents()) {
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public int countItems() {
-        Inventory inventory = getInventoryIfLoaded();
-        if (inventory == null) {
-            inventory = getInventory();
-        }
-        return countItemsInInventory(inventory);
+        return countItemsInInventory(getInventory());
     }
 
     public static int countItemsInInventory(Inventory inventory) {

@@ -139,6 +139,10 @@ public class MailboxStorage {
                     lastSavedRevision = revision;
                 } catch (IOException e) {
                     plugin.getLogger().log(Level.SEVERE, "Failed to save mailboxes.yml!", e);
+                    try {
+                        Files.deleteIfExists(tempFile.toPath());
+                    } catch (IOException ignored) {
+                    }
                 }
             }
         }

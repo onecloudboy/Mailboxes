@@ -34,7 +34,7 @@ public class MailboxDepositListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) {
+        if (mailboxManager.isEmpty() || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
 
@@ -100,7 +100,7 @@ public class MailboxDepositListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) {
+        if (mailboxManager.isEmpty() || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
 
@@ -132,6 +132,9 @@ public class MailboxDepositListener implements Listener {
 
     private void scheduleCountVerification(Mailbox mailbox, Player depositor, int beforeCount) {
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!mailboxManager.isMailboxActive(mailbox)) {
+                return;
+            }
             Inventory liveInventory = mailbox.getInventoryIfLoaded();
             if (liveInventory == null) {
                 return;
@@ -144,6 +147,9 @@ public class MailboxDepositListener implements Listener {
 
     private void scheduleSlotSwapVerification(Mailbox mailbox, Player depositor, int slot, ItemStack beforeSlot) {
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!mailboxManager.isMailboxActive(mailbox)) {
+                return;
+            }
             Inventory liveInventory = mailbox.getInventoryIfLoaded();
             if (liveInventory == null || slot < 0 || slot >= liveInventory.getSize()) {
                 return;

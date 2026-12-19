@@ -2,6 +2,7 @@ package com.mailboxes.command;
 
 import com.mailboxes.MailboxPlugin;
 import com.mailboxes.manager.MailboxManager;
+import com.mailboxes.model.BlockLocation;
 import com.mailboxes.model.Mailbox;
 import com.mailboxes.util.MessageUtils;
 import org.bukkit.Bukkit;
@@ -18,10 +19,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.StringUtil;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +32,17 @@ import java.util.UUID;
  * Handles the /mailbox command and its subcommands.
  */
 public class MailboxCommand implements CommandExecutor, TabCompleter {
+
+    private static final Method GET_OFFLINE_PLAYER_IF_CACHED_METHOD;
+
+    static {
+        Method method = null;
+        try {
+            method = Bukkit.class.getMethod("getOfflinePlayerIfCached", String.class);
+        } catch (NoSuchMethodException ignored) {
+        }
+        GET_OFFLINE_PLAYER_IF_CACHED_METHOD = method;
+    }
 
     private final MailboxPlugin plugin;
     private final MailboxManager mailboxManager;
@@ -53,7 +67,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        String sub = args[0].toLowerCase();
+        String sub = args[0].toLowerCase(Locale.ROOT);
 
         if (sub.equals("reload")) {
             if (!sender.hasPermission("mailbox.admin")) {
@@ -63,6 +77,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
 
             plugin.reloadConfig();
             mailboxManager.reloadAllowedContainers();
+            MessageUtils.clearSoundCache();
             MessageUtils.sendMessage(sender, config.getString("messages.reloaded", "&aMailboxes configuration reloaded successfully!"));
             return true;
         }
@@ -151,8 +166,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
 
         boolean registered = mailboxManager.registerMailbox(target.uuid(), targetBlock);
         if (registered) {
-            String coords = String.format("[%d, %d, %d in %s]",
-                    targetBlock.getX(), targetBlock.getY(), targetBlock.getZ(), targetBlock.getWorld().getName());
+            String coords = BlockLocation.fromBlock(targetBlock).formatCoordinates();
             String successMsg;
             if (isSelf) {
                 successMsg = MessageUtils.colorize(config.getString("messages.mailbox-set",
@@ -236,7 +250,8 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
                 }
 
                 int itemCount = Mailbox.countItemsInInventory(inventory);
-                String status = MessageUtils.colorize(itemCount > 0 ? "&aYou have mail waiting!" : "&7Empty");
+                String statusText = itemCount > 0 ? (isSelf ? "&aYou have mail waiting!" : "&aMail waiting") : "&7Empty";
+                String status = MessageUtils.colorize(statusText);
                 String typeName = mailbox.getContainerTypeName();
                 String locationStr = mailbox.getPrimaryLocation().formatCoordinates();
 
@@ -317,6 +332,16 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
             return Optional.of(new TargetPlayer(exactOnline.getUniqueId(), exactOnline.getName()));
         }
 
+        if (GET_OFFLINE_PLAYER_IF_CACHED_METHOD != null) {
+            try {
+                Object result = GET_OFFLINE_PLAYER_IF_CACHED_METHOD.invoke(null, name);
+                if (result instanceof OfflinePlayer cached && cached.getName() != null) {
+                    return Optional.of(new TargetPlayer(cached.getUniqueId(), cached.getName()));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         for (OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
             String offlineName = offline.getName();
             if (offlineName != null && offlineName.equalsIgnoreCase(name)) {
@@ -369,7 +394,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
             return StringUtil.copyPartialMatches(args[0], completions, new ArrayList<>());
         }
 
-        if (args.length == 2 && sender.hasPermission("mailbox.admin") && PLAYER_TARGET_SUBCOMMANDS.contains(args[0].toLowerCase())) {
+        if (args.length == 2 && sender.hasPermission("mailbox.admin") && PLAYER_TARGET_SUBCOMMANDS.contains(args[0].toLowerCase(Locale.ROOT))) {
             List<String> playerNames = new ArrayList<>();
             for (Player online : Bukkit.getOnlinePlayers()) {
                 playerNames.add(online.getName());

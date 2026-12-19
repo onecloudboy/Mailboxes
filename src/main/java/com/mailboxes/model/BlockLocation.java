@@ -6,6 +6,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -18,12 +19,14 @@ public final class BlockLocation {
     private final int x;
     private final int y;
     private final int z;
+    private final int cachedHash;
 
     public BlockLocation(String worldName, int x, int y, int z) {
         this.worldName = Objects.requireNonNull(worldName, "worldName cannot be null");
         this.x = x;
         this.y = y;
         this.z = z;
+        this.cachedHash = Objects.hash(worldName.toLowerCase(Locale.ROOT), x, y, z);
     }
 
     public static BlockLocation fromLocation(Location location) {
@@ -104,7 +107,7 @@ public final class BlockLocation {
 
     @Override
     public int hashCode() {
-        return Objects.hash(worldName.toLowerCase(), x, y, z);
+        return cachedHash;
     }
 
     @Override

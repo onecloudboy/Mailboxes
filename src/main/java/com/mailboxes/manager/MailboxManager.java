@@ -12,6 +12,7 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -97,6 +98,14 @@ public class MailboxManager {
         return allowedContainers.contains(material);
     }
 
+    public boolean isEmpty() {
+        return mailboxesByLocation.isEmpty();
+    }
+
+    public boolean isMailboxActive(Mailbox mailbox) {
+        return mailbox != null && mailboxesByOwner.get(mailbox.getOwnerUuid()) == mailbox;
+    }
+
     public Optional<Mailbox> getMailboxByOwner(UUID ownerUuid) {
         return Optional.ofNullable(mailboxesByOwner.get(ownerUuid));
     }
@@ -123,10 +132,31 @@ public class MailboxManager {
     }
 
     public Optional<Mailbox> getMailboxFromInventory(Inventory inventory) {
-        if (inventory == null) {
+        if (inventory == null || mailboxesByLocation.isEmpty()) {
             return Optional.empty();
         }
 
+        // Fast path: DoubleChestInventory exposes both side locations without allocating a holder snapshot
+        if (inventory instanceof DoubleChestInventory dcInv) {
+            Location leftLoc = dcInv.getLeftSide().getLocation();
+            if (leftLoc != null && leftLoc.getWorld() != null) {
+                Optional<Mailbox> mb = getMailboxAt(leftLoc);
+                if (mb.isPresent()) return mb;
+            }
+            Location rightLoc = dcInv.getRightSide().getLocation();
+            if (rightLoc != null && rightLoc.getWorld() != null) {
+                return getMailboxAt(rightLoc);
+            }
+            return Optional.empty();
+        }
+
+        // Fast path: single containers expose their exact block location without calling getHolder()
+        Location invLoc = inventory.getLocation();
+        if (invLoc != null && invLoc.getWorld() != null) {
+            return getMailboxAt(invLoc);
+        }
+
+        // Fallback for any custom/holder-only inventory where getLocation() is null
         InventoryHolder holder = inventory.getHolder();
         if (holder instanceof DoubleChest doubleChest) {
             if (doubleChest.getLeftSide() instanceof Chest left) {
@@ -139,11 +169,6 @@ public class MailboxManager {
             }
         } else if (holder instanceof Container container) {
             return getMailboxAt(container.getLocation());
-        }
-
-        Location invLoc = inventory.getLocation();
-        if (invLoc != null) {
-            return getMailboxAt(invLoc);
         }
 
         return Optional.empty();

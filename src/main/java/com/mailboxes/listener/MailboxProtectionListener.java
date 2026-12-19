@@ -129,13 +129,16 @@ public class MailboxProtectionListener implements Listener {
 
             BlockLocation placedLoc = BlockLocation.fromBlock(placed);
             Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!mailboxManager.isMailboxActive(mailbox) || mailbox.getSecondaryLocation() != null) {
+                    return;
+                }
                 if (placed.getType() == type && placed.getState() instanceof Chest chest) {
                     if (chest.getInventory() instanceof DoubleChestInventory dcInv) {
                         Inventory left = dcInv.getLeftSide();
                         Inventory right = dcInv.getRightSide();
                         boolean linksToMailbox = (left.getLocation() != null && mailbox.containsLocation(left.getLocation()))
                                 || (right.getLocation() != null && mailbox.containsLocation(right.getLocation()));
-                        if (linksToMailbox && mailbox.getSecondaryLocation() == null) {
+                        if (linksToMailbox) {
                             mailboxManager.linkDoubleChestHalf(mailbox, placedLoc);
                         }
                     }
@@ -217,7 +220,7 @@ public class MailboxProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHopperMove(InventoryMoveItemEvent event) {
-        if (!plugin.getConfig().getBoolean("protection.prevent-hopper-extraction", true)) {
+        if (mailboxManager.isEmpty() || !plugin.getConfig().getBoolean("protection.prevent-hopper-extraction", true)) {
             return;
         }
 
