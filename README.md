@@ -1,6 +1,6 @@
 # Mailboxes
 
-A Spigot/Paper plugin (1.20+) for designating storage containers as mailboxes with chat notifications.
+A Spigot/Paper plugin (26.2) for designating storage containers as mailboxes with chat notifications. For Minecraft 1.20+, use release `v1.0.0-1.20`.
 
 ## Features
 
@@ -30,17 +30,17 @@ Aliases: `/mb`, `/postbox`
 
 ## Building
 
-Requires Java 17+.
+Requires Java 25+.
 
 ```bash
 mvn clean package
 ```
 
-Output JAR: `target/mailboxes-1.0.0-1.20.jar`
+Output JAR: `target/mailboxes-1.0.0-26.2.jar`
 
 ## Installation
 
-1. Copy `target/mailboxes-1.0.0-1.20.jar` into your server's `plugins/` directory.
+1. Copy `target/mailboxes-1.0.0-26.2.jar` into your server's `plugins/` directory.
 2. Start or restart the server.
 3. Edit `plugins/Mailboxes/config.yml` as needed and run `/mailbox reload`.
 

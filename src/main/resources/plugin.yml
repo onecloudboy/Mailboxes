@@ -1,7 +1,7 @@
 name: Mailboxes
 version: '${project.version}'
 main: com.mailboxes.MailboxPlugin
-api-version: '1.20'
+api-version: '26.2'
 description: Container mailboxes with chat notifications.
 author: onecloudboy
 commands:

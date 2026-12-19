@@ -1,6 +1,8 @@
 package com.mailboxes.util;
 
 import net.md_5.bungee.api.ChatColor;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -53,17 +55,32 @@ public final class MessageUtils {
     }
 
     /**
-     * Safely plays a sound to a player.
+     * Safely plays a sound to a player using Registry.SOUNDS.
+     * Accepts modern namespaced keys (e.g. "block.note_block.bell") and legacy enum-style names.
      */
     public static void playSound(Player player, String soundName, float volume, float pitch) {
         if (player == null || soundName == null || soundName.isEmpty()) {
             return;
         }
 
-        try {
-            Sound sound = Sound.valueOf(soundName.toUpperCase());
+        Sound sound = null;
+        String trimmed = soundName.trim();
+        NamespacedKey key = NamespacedKey.fromString(trimmed.toLowerCase());
+        if (key != null) {
+            sound = Registry.SOUNDS.get(key);
+        }
+        // Fallback for legacy UPPER_SNAKE_CASE names (e.g. "BLOCK_NOTE_BLOCK_BELL")
+        if (sound == null && !trimmed.contains(".") && !trimmed.contains(":")) {
+            for (Sound candidate : Registry.SOUNDS) {
+                NamespacedKey candidateKey = Registry.SOUNDS.getKey(candidate);
+                if (candidateKey != null && candidateKey.getKey().replace('.', '_').equalsIgnoreCase(trimmed)) {
+                    sound = candidate;
+                    break;
+                }
+            }
+        }
+        if (sound != null) {
             player.playSound(player.getLocation(), sound, volume, pitch);
-        } catch (IllegalArgumentException ignored) {
         }
     }
 }

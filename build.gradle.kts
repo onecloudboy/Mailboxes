@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.mailboxes"
-version = "1.0.0-1.20"
+version = "1.0.0-26.2"
 
 repositories {
     mavenCentral()
@@ -12,12 +12,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:26.2.build.109-stable")
 }
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
 

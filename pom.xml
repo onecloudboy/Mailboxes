@@ -5,16 +5,16 @@
 
     <groupId>com.mailboxes</groupId>
     <artifactId>mailboxes</artifactId>
-    <version>1.0.0-1.20</version>
+    <version>1.0.0-26.2</version>
     <packaging>jar</packaging>
 
     <name>Mailboxes</name>
     <description>Container mailboxes with chat notifications for Spigot and Paper.</description>
 
     <properties>
-        <java.version>17</java.version>
+        <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <paper.version>1.20.4-R0.1-SNAPSHOT</paper.version>
+        <paper.version>26.2.build.109-stable</paper.version>
     </properties>
 
     <repositories>

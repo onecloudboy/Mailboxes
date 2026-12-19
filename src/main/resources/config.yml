@@ -25,7 +25,7 @@ notifications:
   # Sound settings played to the recipient
   sound:
     enabled: true
-    name: "BLOCK_NOTE_BLOCK_BELL"
+    name: "block.note_block.bell"
     volume: 1.0
     pitch: 1.2
 

@@ -73,7 +73,7 @@ public class MailboxJoinListener implements Listener {
                     MessageUtils.sendColorized(target, formatted);
 
                     if (config.getBoolean("notifications.sound.enabled", true)) {
-                        String soundName = config.getString("notifications.sound.name", "BLOCK_NOTE_BLOCK_BELL");
+                        String soundName = config.getString("notifications.sound.name", "block.note_block.bell");
                         float volume = (float) config.getDouble("notifications.sound.volume", 1.0);
                         float pitch = (float) config.getDouble("notifications.sound.pitch", 1.2);
                         MessageUtils.playSound(target, soundName, volume, pitch);

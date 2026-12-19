@@ -165,7 +165,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
                         .replace("%location%", coords);
             }
             MessageUtils.sendColorized(player, successMsg);
-            MessageUtils.playSound(player, "ENTITY_PLAYER_LEVELUP", 1.0f, 1.5f);
+            MessageUtils.playSound(player, "entity.player.levelup", 1.0f, 1.5f);
         } else {
             MessageUtils.sendMessage(player, config.getString("messages.already-claimed",
                     "&cThis container could not be registered as a mailbox."));
@@ -192,7 +192,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.sendColorized(sender, MessageUtils.colorize(template).replace("%player%", target.name()));
             }
             if (sender instanceof Player player) {
-                MessageUtils.playSound(player, "BLOCK_CHEST_CLOSE", 1.0f, 1.0f);
+                MessageUtils.playSound(player, "block.chest.close", 1.0f, 1.0f);
             }
         } else {
             if (isSelf) {
