@@ -36,11 +36,11 @@ Requires Java 25+.
 mvn clean package
 ```
 
-Output JAR: `target/mailboxes-2.0.1-26.2.jar`
+Output JAR: `target/mailboxes-2.1.0-26.2.jar`
 
 ## Installation
 
-1. Download the [latest JAR](https://github.com/onecloudboy/Mailboxes/releases/latest/download/mailboxes-2.0.1-26.2.jar).
+1. Download the [latest JAR](https://github.com/onecloudboy/Mailboxes/releases/latest/download/mailboxes-2.1.0-26.2.jar).
 2. Copy the JAR into your server's `plugins/` directory.
 3. Start or restart the server.
 4. Edit `plugins/Mailboxes/config.yml` as needed and run `/mailbox reload`.

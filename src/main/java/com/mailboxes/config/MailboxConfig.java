@@ -24,7 +24,7 @@ public record MailboxConfig(
         boolean showSender
 ) {
 
-    // Unified "Cloud & Slate" plugin palette.
+    // Palette
     private static final String BRAND = "&#7DD3FC";
     private static final String VALUE = "&#FFFFFF";
     private static final String LABEL = "&#A8B3C2";
@@ -63,6 +63,14 @@ public record MailboxConfig(
             PREFIX + WARNING + "Your mailbox has been removed.");
     public static final String MAILBOX_REMOVED_OTHER = MessageUtils.colorize(
             PREFIX + WARNING + "Mailbox for " + VALUE + "%player% " + WARNING + "has been removed.");
+    public static final String MAILBOX_MISSING_OWNER = MessageUtils.colorize(
+            PREFIX + WARNING + "Your mailbox container no longer exists and has been unregistered.");
+    public static final String MAILBOX_MISSING_OTHER = MessageUtils.colorize(
+            PREFIX + VALUE + "%player%" + WARNING + "'s mailbox container no longer exists and has been unregistered.");
+    public static final String MAILBOX_DESTROYED_NOTICE = MessageUtils.colorize(
+            PREFIX + WARNING + "Your mailbox was destroyed. Use " + BRAND + "/mailbox " + VALUE + "set " + WARNING + "to create a new one.");
+    public static final String MAILBOX_REMOVED_NOTICE = MessageUtils.colorize(
+            PREFIX + WARNING + "Your mailbox was removed by an admin. Use " + BRAND + "/mailbox " + VALUE + "set " + WARNING + "to create a new one.");
     public static final String NO_MAILBOX_FOUND = MessageUtils.colorize(
             PREFIX + ERROR + "No mailbox registered. Use " + BRAND + "/mailbox " + VALUE + "set " + ERROR + "while looking at a container.");
     public static final String NO_MAILBOX_FOUND_OTHER = MessageUtils.colorize(

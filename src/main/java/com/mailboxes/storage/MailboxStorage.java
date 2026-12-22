@@ -1,5 +1,6 @@
 package com.mailboxes.storage;
 
+import com.mailboxes.manager.MailboxManager;
 import com.mailboxes.model.BlockLocation;
 import com.mailboxes.model.Mailbox;
 import org.bukkit.configuration.ConfigurationSection;
@@ -13,6 +14,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -21,6 +23,11 @@ import java.util.logging.Level;
  * Handles thread-safe, persistent YAML file storage for mailboxes.
  */
 public class MailboxStorage {
+
+    public record StoredData(
+            Map<UUID, Mailbox> mailboxes,
+            Map<UUID, MailboxManager.RemovalReason> pendingNotices
+    ) {}
 
     private final Plugin plugin;
     private final File dataFile;
@@ -41,60 +48,77 @@ public class MailboxStorage {
         }
     }
 
-    public Map<UUID, Mailbox> loadMailboxes() {
+    public StoredData loadData() {
         synchronized (saveLock) {
+            Map<UUID, Mailbox> mailboxes = new HashMap<>();
+            Map<UUID, MailboxManager.RemovalReason> pendingNotices = new HashMap<>();
             if (!dataFile.exists()) {
-                return new HashMap<>();
+                return new StoredData(mailboxes, pendingNotices);
             }
             FileConfiguration config = YamlConfiguration.loadConfiguration(dataFile);
-            Map<UUID, Mailbox> mailboxes = new HashMap<>();
 
             ConfigurationSection section = config.getConfigurationSection("mailboxes");
-            if (section == null) {
-                return mailboxes;
+            if (section != null) {
+                for (String uuidStr : section.getKeys(false)) {
+                    try {
+                        UUID ownerUuid = UUID.fromString(uuidStr);
+                        ConfigurationSection mbSection = section.getConfigurationSection(uuidStr);
+                        if (mbSection == null) continue;
+
+                        String world = mbSection.getString("world");
+                        int x = mbSection.getInt("x");
+                        int y = mbSection.getInt("y");
+                        int z = mbSection.getInt("z");
+                        long createdAt = mbSection.getLong("created-at", System.currentTimeMillis());
+
+                        if (world == null) continue;
+
+                        BlockLocation primary = new BlockLocation(world, x, y, z);
+                        BlockLocation secondary = null;
+
+                        if (mbSection.isConfigurationSection("secondary")) {
+                            ConfigurationSection secSection = mbSection.getConfigurationSection("secondary");
+                            if (secSection != null) {
+                                String secWorld = secSection.getString("world", world);
+                                int secX = secSection.getInt("x");
+                                int secY = secSection.getInt("y");
+                                int secZ = secSection.getInt("z");
+                                secondary = new BlockLocation(secWorld, secX, secY, secZ);
+                            }
+                        }
+
+                        Mailbox mailbox = new Mailbox(ownerUuid, primary, secondary, createdAt);
+                        mailboxes.put(ownerUuid, mailbox);
+                    } catch (IllegalArgumentException e) {
+                        plugin.getLogger().warning("Skipping invalid UUID key in mailboxes.yml: " + uuidStr);
+                    }
+                }
             }
 
-            for (String uuidStr : section.getKeys(false)) {
-                try {
-                    UUID ownerUuid = UUID.fromString(uuidStr);
-                    ConfigurationSection mbSection = section.getConfigurationSection(uuidStr);
-                    if (mbSection == null) continue;
-
-                    String world = mbSection.getString("world");
-                    int x = mbSection.getInt("x");
-                    int y = mbSection.getInt("y");
-                    int z = mbSection.getInt("z");
-                    long createdAt = mbSection.getLong("created-at", System.currentTimeMillis());
-
-                    if (world == null) continue;
-
-                    BlockLocation primary = new BlockLocation(world, x, y, z);
-                    BlockLocation secondary = null;
-
-                    if (mbSection.isConfigurationSection("secondary")) {
-                        ConfigurationSection secSection = mbSection.getConfigurationSection("secondary");
-                        if (secSection != null) {
-                            String secWorld = secSection.getString("world", world);
-                            int secX = secSection.getInt("x");
-                            int secY = secSection.getInt("y");
-                            int secZ = secSection.getInt("z");
-                            secondary = new BlockLocation(secWorld, secX, secY, secZ);
-                        }
+            ConfigurationSection noticeSection = config.getConfigurationSection("pending-notices");
+            if (noticeSection != null) {
+                for (String uuidStr : noticeSection.getKeys(false)) {
+                    try {
+                        UUID ownerUuid = UUID.fromString(uuidStr);
+                        String rawReason = noticeSection.getString(uuidStr);
+                        if (rawReason == null) continue;
+                        pendingNotices.put(ownerUuid, MailboxManager.RemovalReason.valueOf(rawReason.toUpperCase(Locale.ROOT)));
+                    } catch (IllegalArgumentException e) {
+                        plugin.getLogger().warning("Skipping invalid pending notice in mailboxes.yml: " + uuidStr);
                     }
-
-                    Mailbox mailbox = new Mailbox(ownerUuid, primary, secondary, createdAt);
-                    mailboxes.put(ownerUuid, mailbox);
-                } catch (IllegalArgumentException e) {
-                    plugin.getLogger().warning("Skipping invalid UUID key in mailboxes.yml: " + uuidStr);
                 }
             }
 
             plugin.getLogger().info("Loaded " + mailboxes.size() + " mailbox(es) from storage.");
-            return mailboxes;
+            return new StoredData(mailboxes, pendingNotices);
         }
     }
 
-    public void saveMailboxes(Map<UUID, Mailbox> mailboxes, long revision) {
+    public void saveMailboxes(
+            Map<UUID, Mailbox> mailboxes,
+            Map<UUID, MailboxManager.RemovalReason> pendingNotices,
+            long revision
+    ) {
         synchronized (saveLock) {
             if (revision <= lastSavedRevision) {
                 return;
@@ -122,6 +146,10 @@ public class MailboxStorage {
                     yaml.set(secPath + ".y", sec.getY());
                     yaml.set(secPath + ".z", sec.getZ());
                 }
+            }
+
+            for (Map.Entry<UUID, MailboxManager.RemovalReason> entry : pendingNotices.entrySet()) {
+                yaml.set("pending-notices." + entry.getKey(), entry.getValue().name());
             }
 
             try {

@@ -14,6 +14,7 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -32,6 +33,17 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class MailboxManager {
 
+    public enum RemovalReason {
+        DESTROYED,
+        REMOVED;
+
+        public String message() {
+            return this == REMOVED
+                    ? MailboxConfig.MAILBOX_REMOVED_NOTICE
+                    : MailboxConfig.MAILBOX_DESTROYED_NOTICE;
+        }
+    }
+
     private static final int MIN_PACKED_COORD = -(1 << 25);
     private static final int MAX_PACKED_COORD = (1 << 25) - 1;
     private static final int MIN_PACKED_Y = -(1 << 11);
@@ -44,6 +56,7 @@ public class MailboxManager {
     private final Map<String, Map<Long, Mailbox>> mailboxesByWorld = new HashMap<>();
     private final Map<BlockLocation, Mailbox> overflowMailboxesByLocation = new HashMap<>();
     private final Map<UUID, Long> lastNotificationTimes = new HashMap<>();
+    private final Map<UUID, RemovalReason> pendingNotices = new HashMap<>();
     private final AtomicLong saveRevision = new AtomicLong(0);
     private boolean saveQueued = false;
 
@@ -72,9 +85,11 @@ public class MailboxManager {
         mailboxesByOwner.clear();
         mailboxesByWorld.clear();
         overflowMailboxesByLocation.clear();
+        pendingNotices.clear();
 
-        Map<UUID, Mailbox> loaded = storage.loadMailboxes();
-        for (Mailbox mailbox : loaded.values()) {
+        MailboxStorage.StoredData loaded = storage.loadData();
+        pendingNotices.putAll(loaded.pendingNotices());
+        for (Mailbox mailbox : loaded.mailboxes().values()) {
             mailboxesByOwner.put(mailbox.getOwnerUuid(), mailbox);
             putLocation(mailbox.getPrimaryLocation(), mailbox);
             BlockLocation sec = mailbox.getSecondaryLocation();
@@ -113,10 +128,11 @@ public class MailboxManager {
             ));
         }
 
+        Map<UUID, RemovalReason> noticesSnapshot = new HashMap<>(pendingNotices);
         if (async && plugin.isEnabled()) {
-            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> storage.saveMailboxes(snapshot, revision));
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> storage.saveMailboxes(snapshot, noticesSnapshot, revision));
         } else {
-            storage.saveMailboxes(snapshot, revision);
+            storage.saveMailboxes(snapshot, noticesSnapshot, revision);
         }
     }
 
@@ -292,6 +308,7 @@ public class MailboxManager {
         }
 
         removeMailbox(ownerUuid, false);
+        pendingNotices.remove(ownerUuid);
 
         Mailbox newMailbox = new Mailbox(ownerUuid, primary, secondary, System.currentTimeMillis());
         mailboxesByOwner.put(ownerUuid, newMailbox);
@@ -316,6 +333,36 @@ public class MailboxManager {
 
     public boolean removeMailbox(UUID ownerUuid) {
         return removeMailbox(ownerUuid, true);
+    }
+
+    public boolean removeMailboxIfInvalid(Mailbox mailbox) {
+        if (!isMailboxActive(mailbox) || !mailbox.hasInvalidLoadedBlock()) {
+            return false;
+        }
+        return removeMailbox(mailbox.getOwnerUuid());
+    }
+
+    public void notifyOrQueueRemoval(UUID ownerUuid, RemovalReason reason) {
+        Player onlineOwner = Bukkit.getPlayer(ownerUuid);
+        if (onlineOwner != null && onlineOwner.isOnline()) {
+            pendingNotices.remove(ownerUuid);
+            MessageUtils.sendColorized(onlineOwner, reason.message());
+            return;
+        }
+        pendingNotices.put(ownerUuid, reason);
+        save(true);
+    }
+
+    public boolean hasPendingNotice(UUID ownerUuid) {
+        return pendingNotices.containsKey(ownerUuid);
+    }
+
+    public RemovalReason consumePendingNotice(UUID ownerUuid) {
+        RemovalReason reason = pendingNotices.remove(ownerUuid);
+        if (reason != null) {
+            save(true);
+        }
+        return reason;
     }
 
     public boolean removeMailbox(UUID ownerUuid, boolean persist) {

@@ -201,6 +201,7 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.sendColorized(sender, MailboxConfig.MAILBOX_REMOVED);
             } else {
                 MessageUtils.sendColorized(sender, MailboxConfig.MAILBOX_REMOVED_OTHER.replace("%player%", target.name()));
+                mailboxManager.notifyOrQueueRemoval(target.uuid(), MailboxManager.RemovalReason.REMOVED);
             }
             if (sender instanceof Player player) {
                 MessageUtils.playSound(player, "block.chest.close", 1.0f, 1.0f);
@@ -231,6 +232,16 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
                     return;
                 }
                 if (sender instanceof Player player && !player.isOnline()) {
+                    return;
+                }
+
+                if (mailboxManager.removeMailboxIfInvalid(mailbox)) {
+                    if (isSelf) {
+                        MessageUtils.sendColorized(sender, MailboxConfig.MAILBOX_MISSING_OWNER);
+                    } else {
+                        MessageUtils.sendColorized(sender, MailboxConfig.MAILBOX_MISSING_OTHER.replace("%player%", target.name()));
+                        mailboxManager.notifyOrQueueRemoval(target.uuid(), MailboxManager.RemovalReason.DESTROYED);
+                    }
                     return;
                 }
 

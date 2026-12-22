@@ -172,6 +172,32 @@ public class Mailbox {
         return count;
     }
 
+    private static boolean isLoadedBlockValidContainer(BlockLocation loc) {
+        World world = loc.getWorld();
+        if (world == null) {
+            return true;
+        }
+        int x = loc.getX();
+        int y = loc.getY();
+        int z = loc.getZ();
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            return true;
+        }
+        return world.getBlockAt(x, y, z).getState() instanceof Container;
+    }
+
+    /**
+     * Returns true if any loaded block belonging to this mailbox is no longer a container.
+     * Unloaded chunks and missing worlds are treated as valid to avoid accidental removal.
+     */
+    public boolean hasInvalidLoadedBlock() {
+        if (!isLoadedBlockValidContainer(primaryLocation)) {
+            return true;
+        }
+        BlockLocation sec = secondaryLocation;
+        return sec != null && !isLoadedBlockValidContainer(sec);
+    }
+
     public String getContainerTypeName() {
         World world = primaryLocation.getWorld();
         int x = primaryLocation.getX();

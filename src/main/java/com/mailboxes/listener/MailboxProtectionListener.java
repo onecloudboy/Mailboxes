@@ -31,8 +31,11 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Enforces protection on mailbox containers.
@@ -68,17 +71,9 @@ public class MailboxProtectionListener implements Listener {
         Player player = event.getPlayer();
         MailboxConfig cfg = mailboxManager.getConfig();
 
-        if (player.getUniqueId().equals(mailbox.getOwnerUuid())) {
-            mailboxManager.removeMailbox(mailbox.getOwnerUuid());
-            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_OWNER);
-            return;
-        }
-
-        if (player.hasPermission("mailbox.bypass") || player.hasPermission("mailbox.admin")) {
-            mailboxManager.removeMailbox(mailbox.getOwnerUuid());
-            OfflinePlayer owner = Bukkit.getOfflinePlayer(mailbox.getOwnerUuid());
-            String ownerName = owner.getName() != null ? owner.getName() : "Unknown";
-            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_ADMIN.replace("%owner%", ownerName));
+        if (player.getUniqueId().equals(mailbox.getOwnerUuid())
+                || player.hasPermission("mailbox.bypass")
+                || player.hasPermission("mailbox.admin")) {
             return;
         }
 
@@ -271,6 +266,122 @@ public class MailboxProtectionListener implements Listener {
                     MessageUtils.sendColorized(player, MailboxConfig.CANNOT_TAKE_MAIL);
             }
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreakMonitor(BlockBreakEvent event) {
+        if (mailboxManager.isEmpty()) {
+            return;
+        }
+        Optional<Mailbox> mailboxOpt = mailboxManager.getMailboxAt(event.getBlock());
+        if (mailboxOpt.isEmpty()) {
+            return;
+        }
+        Mailbox mailbox = mailboxOpt.get();
+        if (!mailboxManager.isMailboxActive(mailbox)) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        UUID ownerUuid = mailbox.getOwnerUuid();
+        if (player.getUniqueId().equals(ownerUuid)) {
+            mailboxManager.removeMailbox(ownerUuid);
+            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_OWNER);
+            return;
+        }
+        if (player.hasPermission("mailbox.bypass") || player.hasPermission("mailbox.admin")) {
+            OfflinePlayer owner = Bukkit.getOfflinePlayer(ownerUuid);
+            String ownerName = owner.getName() != null ? owner.getName() : "Unknown";
+            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_ADMIN.replace("%owner%", ownerName));
+            unregisterAndNotify(mailbox, MailboxManager.RemovalReason.REMOVED);
+            return;
+        }
+        unregisterAndNotify(mailbox, MailboxManager.RemovalReason.DESTROYED);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityExplodeMonitor(EntityExplodeEvent event) {
+        scheduleValidationForBlocks(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockExplodeMonitor(BlockExplodeEvent event) {
+        scheduleValidationForBlocks(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityChangeBlockMonitor(EntityChangeBlockEvent event) {
+        if (mailboxManager.isEmpty()) {
+            return;
+        }
+        mailboxManager.getMailboxAt(event.getBlock()).ifPresent(this::scheduleValidation);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonExtendMonitor(BlockPistonExtendEvent event) {
+        unregisterMailboxesInBlocks(event.getBlocks());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonRetractMonitor(BlockPistonRetractEvent event) {
+        unregisterMailboxesInBlocks(event.getBlocks());
+    }
+
+    private void unregisterMailboxesInBlocks(List<Block> blocks) {
+        if (mailboxManager.isEmpty()) {
+            return;
+        }
+        for (Block block : blocks) {
+            mailboxManager.getMailboxAt(block)
+                    .ifPresent(mailbox -> unregisterAndNotify(mailbox, MailboxManager.RemovalReason.DESTROYED));
+        }
+    }
+
+    private void unregisterAndNotify(Mailbox mailbox, MailboxManager.RemovalReason reason) {
+        if (!mailboxManager.isMailboxActive(mailbox)) {
+            return;
+        }
+        UUID ownerUuid = mailbox.getOwnerUuid();
+        mailboxManager.removeMailbox(ownerUuid);
+        mailboxManager.notifyOrQueueRemoval(ownerUuid, reason);
+    }
+
+    private void validateAndNotify(Mailbox mailbox) {
+        if (mailboxManager.removeMailboxIfInvalid(mailbox)) {
+            mailboxManager.notifyOrQueueRemoval(mailbox.getOwnerUuid(), MailboxManager.RemovalReason.DESTROYED);
+        }
+    }
+
+    private void scheduleValidation(Mailbox mailbox) {
+        if (!plugin.isEnabled() || !mailboxManager.isMailboxActive(mailbox)) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> validateAndNotify(mailbox));
+    }
+
+    private void scheduleValidationForBlocks(List<Block> blocks) {
+        if (mailboxManager.isEmpty() || !plugin.isEnabled()) {
+            return;
+        }
+        Set<Mailbox> affected = null;
+        for (Block block : blocks) {
+            Optional<Mailbox> mb = mailboxManager.getMailboxAt(block);
+            if (mb.isPresent()) {
+                if (affected == null) {
+                    affected = new HashSet<>();
+                }
+                affected.add(mb.get());
+            }
+        }
+        if (affected == null) {
+            return;
+        }
+        Set<Mailbox> toValidate = affected;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (Mailbox mailbox : toValidate) {
+                validateAndNotify(mailbox);
+            }
+        });
     }
 
     private void removeMailboxBlocks(List<Block> blocks) {

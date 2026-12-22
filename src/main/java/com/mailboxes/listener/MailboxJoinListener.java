@@ -32,40 +32,54 @@ public class MailboxJoinListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         UUID playerUuid = player.getUniqueId();
+        boolean hasNotice = mailboxManager.hasPendingNotice(playerUuid);
         Optional<Mailbox> mailboxOpt = mailboxManager.getMailboxByOwner(playerUuid);
 
-        if (mailboxOpt.isEmpty()) {
+        if (!hasNotice && mailboxOpt.isEmpty()) {
             return;
         }
 
-        Mailbox mailbox = mailboxOpt.get();
         long delayTicks = mailboxManager.getConfig().joinDelayTicks();
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!mailboxManager.isMailboxActive(mailbox)) {
-                return;
-            }
             Player onlinePlayer = Bukkit.getPlayer(playerUuid);
             if (onlinePlayer == null || !onlinePlayer.isOnline()) {
                 return;
             }
 
+            MailboxManager.RemovalReason pending = mailboxManager.consumePendingNotice(playerUuid);
+            if (pending != null) {
+                MessageUtils.sendColorized(onlinePlayer, pending.message());
+            }
+
+            if (mailboxOpt.isEmpty()) {
+                return;
+            }
+
+            Mailbox mailbox = mailboxOpt.get();
+            if (!mailboxManager.isMailboxActive(mailbox)) {
+                return;
+            }
+
             mailbox.getInventoryAsync(plugin).thenAccept(inventory -> {
-                if (inventory == null || !mailboxManager.isMailboxActive(mailbox) || inventory.isEmpty()) {
-                    return;
-                }
-
-                int count = Mailbox.countItemsInInventory(inventory);
-                if (count <= 0) {
-                    return;
-                }
-
-                Runnable notifyTask = () -> {
+                Runnable checkTask = () -> {
                     if (!mailboxManager.isMailboxActive(mailbox)) {
                         return;
                     }
                     Player target = Bukkit.getPlayer(playerUuid);
                     if (target == null || !target.isOnline()) {
+                        return;
+                    }
+                    if (mailboxManager.removeMailboxIfInvalid(mailbox)) {
+                        MessageUtils.sendColorized(target, MailboxConfig.MAILBOX_DESTROYED_NOTICE);
+                        return;
+                    }
+                    if (inventory == null || inventory.isEmpty()) {
+                        return;
+                    }
+
+                    int count = Mailbox.countItemsInInventory(inventory);
+                    if (count <= 0) {
                         return;
                     }
 
@@ -79,9 +93,9 @@ public class MailboxJoinListener implements Listener {
                 };
 
                 if (Bukkit.isPrimaryThread()) {
-                    notifyTask.run();
-                } else {
-                    Bukkit.getScheduler().runTask(plugin, notifyTask);
+                    checkTask.run();
+                } else if (plugin.isEnabled()) {
+                    Bukkit.getScheduler().runTask(plugin, checkTask);
                 }
             });
         }, delayTicks);
