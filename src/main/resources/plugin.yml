@@ -8,8 +8,8 @@ commands:
   mailbox:
     description: Mailbox management command.
     aliases:
+      - mailboxes
       - mb
-      - postbox
     permission: mailbox.use
     usage: /mailbox <set|remove|info|reload|help> [player]
 permissions:
