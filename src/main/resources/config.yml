@@ -1,35 +1,18 @@
-# ======================================================
-# Mailboxes Plugin Configuration
-# ======================================================
-
-# Settings for notifications when mail is received
 notifications:
-  # The message sent to the mailbox owner when another player deposits an item.
-  # Use %sender% for depositor name, %location% for coords.
-  chat-message: "&a&l[Mailbox] &eYou have mail!"
-
-  # Whether to append who deposited the item (e.g. "from <Player>")
+  # Include the depositor's name in mail notifications.
   show-sender: true
-  sender-suffix: " &7(from &f%sender%&7)"
-
-  # Notification message sent when the player joins the server with items in their mailbox.
-  # Use %count% for item count, %location% for coords.
-  join-message: "&a&l[Mailbox] &eYou have mail waiting in your mailbox! &7(&f%count%&7 items pending)"
-
-  # Delay in server ticks before sending the join notification (20 ticks = 1 second).
+  # Delay before login mail check (20 ticks = 1 second).
   join-delay-ticks: 30
-
-  # Debounce / cooldown in seconds for notifications per mailbox.
+  # Minimum seconds between notifications for the same mailbox.
   cooldown-seconds: 5
-
-  # Sound settings played to the recipient
+  # Sound played when receiving mail.
   sound:
     enabled: true
-    name: "block.note_block.bell"
+    name: block.note_block.bell
     volume: 1.0
     pitch: 1.2
 
-# Protection options for mailboxes
+# Protection toggles for registered mailboxes.
 protection:
   prevent-break: true
   prevent-explosions: true
@@ -37,7 +20,7 @@ protection:
   prevent-hopper-extraction: true
   prevent-mail-theft: true
 
-# Allowed container types for mailboxes
+# Container types players can register as mailboxes.
 allowed-containers:
   - CHEST
   - TRAPPED_CHEST
@@ -59,48 +42,3 @@ allowed-containers:
   - GREEN_SHULKER_BOX
   - RED_SHULKER_BOX
   - BLACK_SHULKER_BOX
-
-# Messages
-messages:
-  must-be-player: "&cOnly in-game players can use this command."
-  not-looking-at-container: "&cYou must look at a valid storage container within 5 blocks!"
-  container-type-not-allowed: "&cThis type of container cannot be used as a mailbox."
-  already-claimed: "&cThis container is already registered as a mailbox by another player!"
-  already-claimed-by-you: "&eThis container is already your mailbox!"
-  already-claimed-by-target: "&eThis container is already %player%'s mailbox!"
-  player-not-found: "&cPlayer &e%player% &cwas not found (they must have joined the server before)."
-  mailbox-set: "&aYour mailbox has been set at &e%location%&a."
-  mailbox-set-other: "&aMailbox for &e%player% &ahas been set at &e%location%&a."
-  mailbox-removed: "&eYour mailbox has been removed."
-  mailbox-removed-other: "&eMailbox for &f%player% &ehas been removed."
-  no-mailbox-found: "&cYou do not have a mailbox registered. Use &e/mailbox set &cwhile looking at a container."
-  no-mailbox-found-other: "&c%player% does not have a mailbox registered."
-  info-format:
-    - "&6==== Your Mailbox ===="
-    - "&7Location: &e%location%"
-    - "&7Container Type: &e%type%"
-    - "&7Items Inside: &e%count% items"
-    - "&7Status: %status%"
-  info-format-other:
-    - "&6==== %player%'s Mailbox ===="
-    - "&7Location: &e%location%"
-    - "&7Container Type: &e%type%"
-    - "&7Items Inside: &e%count% items"
-    - "&7Status: %status%"
-  cannot-break-mailbox: "&cThis is %owner%'s mailbox! You cannot break it."
-  mailbox-broken-owner: "&eYou broke your mailbox. It is no longer registered."
-  mailbox-broken-admin: "&eYou broke %owner%'s mailbox (Admin bypass)."
-  cannot-expand-mailbox: "&cYou cannot attach a chest to someone else's mailbox!"
-  cannot-take-mail: "&cYou can only deposit mail into this container, not take items out!"
-  no-permission: "&cYou do not have permission to execute this command."
-  reloaded: "&aMailboxes configuration reloaded successfully!"
-  help:
-    - "&6==== Mailbox Commands ===="
-    - "&e/mailbox set &7- Designate the container you are looking at as your mailbox."
-    - "&e/mailbox remove &7- Remove your existing mailbox designation."
-    - "&e/mailbox info &7- Check the location and contents of your mailbox."
-  admin-help:
-    - "&e/mailbox set <player> &7- Set another player's mailbox (Admin)."
-    - "&e/mailbox remove <player> &7- Remove another player's mailbox (Admin)."
-    - "&e/mailbox info <player> &7- Inspect another player's mailbox (Admin)."
-    - "&e/mailbox reload &7- Reload plugin configuration (Admin)."

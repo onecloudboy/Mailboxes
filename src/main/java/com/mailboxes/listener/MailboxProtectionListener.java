@@ -70,7 +70,7 @@ public class MailboxProtectionListener implements Listener {
 
         if (player.getUniqueId().equals(mailbox.getOwnerUuid())) {
             mailboxManager.removeMailbox(mailbox.getOwnerUuid());
-            MessageUtils.sendColorized(player, cfg.mailboxBrokenOwner());
+            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_OWNER);
             return;
         }
 
@@ -78,7 +78,7 @@ public class MailboxProtectionListener implements Listener {
             mailboxManager.removeMailbox(mailbox.getOwnerUuid());
             OfflinePlayer owner = Bukkit.getOfflinePlayer(mailbox.getOwnerUuid());
             String ownerName = owner.getName() != null ? owner.getName() : "Unknown";
-            MessageUtils.sendColorized(player, cfg.mailboxBrokenAdmin().replace("%owner%", ownerName));
+            MessageUtils.sendColorized(player, MailboxConfig.MAILBOX_BROKEN_ADMIN.replace("%owner%", ownerName));
             return;
         }
 
@@ -86,7 +86,7 @@ public class MailboxProtectionListener implements Listener {
             event.setCancelled(true);
             OfflinePlayer owner = Bukkit.getOfflinePlayer(mailbox.getOwnerUuid());
             String ownerName = owner.getName() != null ? owner.getName() : "another player";
-            MessageUtils.sendColorized(player, cfg.cannotBreakMailbox().replace("%owner%", ownerName));
+            MessageUtils.sendColorized(player, MailboxConfig.CANNOT_BREAK_MAILBOX.replace("%owner%", ownerName));
         }
     }
 
@@ -125,7 +125,7 @@ public class MailboxProtectionListener implements Listener {
             if (!player.getUniqueId().equals(mailbox.getOwnerUuid()) && !player.hasPermission("mailbox.admin")) {
                 if (!player.isSneaking()) {
                     event.setCancelled(true);
-                    MessageUtils.sendColorized(player, mailboxManager.getConfig().cannotExpandMailbox());
+                    MessageUtils.sendColorized(player, MailboxConfig.CANNOT_EXPAND_MAILBOX);
                     return;
                 }
                 continue;
@@ -255,7 +255,7 @@ public class MailboxProtectionListener implements Listener {
 
         if (action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.UNKNOWN) {
             event.setCancelled(true);
-            MessageUtils.sendColorized(player, mailboxManager.getConfig().cannotTakeMail());
+            MessageUtils.sendColorized(player, MailboxConfig.CANNOT_TAKE_MAIL);
             return;
         }
 
@@ -268,7 +268,7 @@ public class MailboxProtectionListener implements Listener {
                     return;
                 default:
                     event.setCancelled(true);
-                    MessageUtils.sendColorized(player, mailboxManager.getConfig().cannotTakeMail());
+                    MessageUtils.sendColorized(player, MailboxConfig.CANNOT_TAKE_MAIL);
             }
         }
     }

@@ -4,12 +4,10 @@ import com.mailboxes.util.MessageUtils;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * Immutable cached snapshot of config.yml values and pre-colorized message templates.
+ * Immutable cached snapshot of config.yml values and built-in messages.
  */
 public record MailboxConfig(
         boolean preventBreak,
@@ -23,70 +21,98 @@ public record MailboxConfig(
         String soundName,
         float soundVolume,
         float soundPitch,
-        String chatMessageTemplate,
-        String joinMessageTemplate,
-        String mustBePlayer,
-        String notLookingAtContainer,
-        String containerTypeNotAllowed,
-        String alreadyClaimed,
-        String alreadyClaimedByYou,
-        String alreadyClaimedByTarget,
-        String playerNotFound,
-        String mailboxSet,
-        String mailboxSetOther,
-        String mailboxRemoved,
-        String mailboxRemovedOther,
-        String noMailboxFound,
-        String noMailboxFoundOther,
-        List<String> infoFormat,
-        List<String> infoFormatOther,
-        String cannotBreakMailbox,
-        String mailboxBrokenOwner,
-        String mailboxBrokenAdmin,
-        String cannotExpandMailbox,
-        String cannotTakeMail,
-        String noPermission,
-        String reloaded,
-        List<String> help,
-        List<String> adminHelp
+        boolean showSender
 ) {
 
-    private static final List<String> DEFAULT_INFO_FORMAT = List.of(
-            "&6==== Your Mailbox ====",
-            "&7Location: &e%location%",
-            "&7Container Type: &e%type%",
-            "&7Items Inside: &e%count% items",
-            "&7Status: %status%"
+    // Unified "Cloud & Slate" plugin palette.
+    private static final String BRAND = "&#7DD3FC";
+    private static final String VALUE = "&#FFFFFF";
+    private static final String LABEL = "&#A8B3C2";
+    private static final String MUTED = "&#7B8794";
+    private static final String SUCCESS = "&#86EFAC";
+    private static final String WARNING = "&#FCD34D";
+    private static final String ERROR = "&#F87171";
+    private static final String PREFIX = BRAND + "Mailboxes " + MUTED + "› ";
+
+    public static final String CHAT_MESSAGE = MessageUtils.colorize(
+            PREFIX + SUCCESS + "You have mail");
+    public static final String CHAT_MESSAGE_WITH_SENDER = MessageUtils.colorize(
+            PREFIX + SUCCESS + "You have mail " + MUTED + "(" + LABEL + "from " + VALUE + "%sender%" + MUTED + ")");
+    public static final String JOIN_MESSAGE = MessageUtils.colorize(
+            PREFIX + SUCCESS + "You have mail waiting " + MUTED + "(" + VALUE + "%count% " + LABEL + "items pending" + MUTED + ")");
+
+    public static final String MUST_BE_PLAYER = MessageUtils.colorize(
+            PREFIX + ERROR + "Only in-game players can use this command.");
+    public static final String NOT_LOOKING_AT_CONTAINER = MessageUtils.colorize(
+            PREFIX + ERROR + "Look at a valid storage container within 5 blocks.");
+    public static final String CONTAINER_TYPE_NOT_ALLOWED = MessageUtils.colorize(
+            PREFIX + ERROR + "That container type cannot be used as a mailbox.");
+    public static final String ALREADY_CLAIMED = MessageUtils.colorize(
+            PREFIX + ERROR + "That container is already claimed by another player.");
+    public static final String ALREADY_CLAIMED_BY_YOU = MessageUtils.colorize(
+            PREFIX + WARNING + "That container is already your mailbox.");
+    public static final String ALREADY_CLAIMED_BY_TARGET = MessageUtils.colorize(
+            PREFIX + WARNING + "That container is already " + VALUE + "%player%" + WARNING + "'s mailbox.");
+    public static final String PLAYER_NOT_FOUND = MessageUtils.colorize(
+            PREFIX + ERROR + "Player " + VALUE + "%player% " + ERROR + "was not found " + MUTED + "(" + LABEL + "must have joined before" + MUTED + ")");
+    public static final String MAILBOX_SET = MessageUtils.colorize(
+            PREFIX + SUCCESS + "Mailbox set at " + VALUE + "%location%" + SUCCESS + ".");
+    public static final String MAILBOX_SET_OTHER = MessageUtils.colorize(
+            PREFIX + SUCCESS + "Mailbox for " + VALUE + "%player% " + SUCCESS + "set at " + VALUE + "%location%" + SUCCESS + ".");
+    public static final String MAILBOX_REMOVED = MessageUtils.colorize(
+            PREFIX + WARNING + "Your mailbox has been removed.");
+    public static final String MAILBOX_REMOVED_OTHER = MessageUtils.colorize(
+            PREFIX + WARNING + "Mailbox for " + VALUE + "%player% " + WARNING + "has been removed.");
+    public static final String NO_MAILBOX_FOUND = MessageUtils.colorize(
+            PREFIX + ERROR + "No mailbox registered. Use " + BRAND + "/mailbox " + VALUE + "set " + ERROR + "while looking at a container.");
+    public static final String NO_MAILBOX_FOUND_OTHER = MessageUtils.colorize(
+            PREFIX + VALUE + "%player% " + ERROR + "does not have a mailbox registered.");
+    public static final String CANNOT_BREAK_MAILBOX = MessageUtils.colorize(
+            PREFIX + ERROR + "This is " + VALUE + "%owner%" + ERROR + "'s mailbox. You cannot break it.");
+    public static final String MAILBOX_BROKEN_OWNER = MessageUtils.colorize(
+            PREFIX + WARNING + "You broke your mailbox. It is no longer registered.");
+    public static final String MAILBOX_BROKEN_ADMIN = MessageUtils.colorize(
+            PREFIX + WARNING + "Broke " + VALUE + "%owner%" + WARNING + "'s mailbox " + MUTED + "(" + LABEL + "admin bypass" + MUTED + ")");
+    public static final String CANNOT_EXPAND_MAILBOX = MessageUtils.colorize(
+            PREFIX + ERROR + "You cannot attach a chest to someone else's mailbox.");
+    public static final String CANNOT_TAKE_MAIL = MessageUtils.colorize(
+            PREFIX + ERROR + "You can only deposit mail into this container.");
+    public static final String NO_PERMISSION = MessageUtils.colorize(
+            PREFIX + ERROR + "You do not have permission to use this command.");
+    public static final String RELOADED = MessageUtils.colorize(
+            PREFIX + SUCCESS + "Reloaded configuration.");
+
+    public static final List<String> INFO_FORMAT = List.of(
+            MessageUtils.colorize(BRAND + "Mailboxes " + MUTED + "(" + LABEL + "Your Mailbox" + MUTED + ")"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Location " + VALUE + "%location%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Container " + VALUE + "%type%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Items " + VALUE + "%count%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Status %status%")
     );
 
-    private static final List<String> DEFAULT_INFO_FORMAT_OTHER = List.of(
-            "&6==== %player%'s Mailbox ====",
-            "&7Location: &e%location%",
-            "&7Container Type: &e%type%",
-            "&7Items Inside: &e%count% items",
-            "&7Status: %status%"
+    public static final List<String> INFO_FORMAT_OTHER = List.of(
+            MessageUtils.colorize(BRAND + "Mailboxes " + MUTED + "(" + LABEL + "%player%'s Mailbox" + MUTED + ")"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Location " + VALUE + "%location%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Container " + VALUE + "%type%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Items " + VALUE + "%count%"),
+            MessageUtils.colorize(MUTED + "│ " + LABEL + "Status %status%")
     );
 
-    private static final List<String> DEFAULT_HELP = List.of(
-            "&6==== Mailbox Commands ====",
-            "&e/mailbox set &7- Designate the container you are looking at as your mailbox.",
-            "&e/mailbox remove &7- Remove your existing mailbox designation.",
-            "&e/mailbox info &7- Check the location and contents of your mailbox."
+    public static final List<String> HELP = List.of(
+            MessageUtils.colorize(BRAND + "Mailboxes " + MUTED + "(" + LABEL + "Commands" + MUTED + ")"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "set " + MUTED + "- " + LABEL + "Set the container you look at"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "remove " + MUTED + "- " + LABEL + "Remove your mailbox"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "info " + MUTED + "- " + LABEL + "Check status and items")
     );
 
-    private static final List<String> DEFAULT_ADMIN_HELP = List.of(
-            "&e/mailbox set <player> &7- Set another player's mailbox (Admin).",
-            "&e/mailbox remove <player> &7- Remove another player's mailbox (Admin).",
-            "&e/mailbox info <player> &7- Inspect another player's mailbox (Admin).",
-            "&e/mailbox reload &7- Reload plugin configuration (Admin)."
+    public static final List<String> ADMIN_HELP = List.of(
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "set <player> " + MUTED + "- " + LABEL + "Set a player's mailbox"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "remove <player> " + MUTED + "- " + LABEL + "Remove a player's mailbox"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "info <player> " + MUTED + "- " + LABEL + "Inspect a player's mailbox"),
+            MessageUtils.colorize(MUTED + "│ " + BRAND + "/mailbox " + VALUE + "reload " + MUTED + "- " + LABEL + "Reload config.yml")
     );
 
     public static MailboxConfig from(FileConfiguration config) {
-        String chatBase = config.getString("notifications.chat-message", "&a&l[Mailbox] &eYou have mail!");
-        if (config.getBoolean("notifications.show-sender", true)) {
-            chatBase += config.getString("notifications.sender-suffix", " &7(from &f%sender%&7)");
-        }
-
         return new MailboxConfig(
                 config.getBoolean("protection.prevent-break", true),
                 config.getBoolean("protection.prevent-explosions", true),
@@ -99,52 +125,7 @@ public record MailboxConfig(
                 config.getString("notifications.sound.name", "block.note_block.bell"),
                 (float) config.getDouble("notifications.sound.volume", 1.0),
                 (float) config.getDouble("notifications.sound.pitch", 1.2),
-                MessageUtils.colorize(chatBase),
-                colorize(config, "notifications.join-message",
-                        "&a&l[Mailbox] &eYou have mail waiting in your mailbox! &7(&f%count%&7 items pending)"),
-                colorize(config, "messages.must-be-player", "&cOnly in-game players can use this command."),
-                colorize(config, "messages.not-looking-at-container",
-                        "&cYou must look at a valid storage container within 5 blocks!"),
-                colorize(config, "messages.container-type-not-allowed",
-                        "&cThis type of container cannot be used as a mailbox."),
-                colorize(config, "messages.already-claimed",
-                        "&cThis container is already registered as a mailbox by another player!"),
-                colorize(config, "messages.already-claimed-by-you",
-                        "&eThis container is already your mailbox!"),
-                colorize(config, "messages.already-claimed-by-target",
-                        "&eThis container is already %player%'s mailbox!"),
-                colorize(config, "messages.player-not-found",
-                        "&cPlayer &e%player% &cwas not found (they must have joined the server before)."),
-                colorize(config, "messages.mailbox-set",
-                        "&aYour mailbox has been set at &e%location%&a."),
-                colorize(config, "messages.mailbox-set-other",
-                        "&aMailbox for &e%player% &ahas been set at &e%location%&a."),
-                colorize(config, "messages.mailbox-removed",
-                        "&eYour mailbox has been removed."),
-                colorize(config, "messages.mailbox-removed-other",
-                        "&eMailbox for &f%player% &ehas been removed."),
-                colorize(config, "messages.no-mailbox-found",
-                        "&cYou do not have a mailbox registered. Use &e/mailbox set &cwhile looking at a container."),
-                colorize(config, "messages.no-mailbox-found-other",
-                        "&c%player% does not have a mailbox registered."),
-                colorizeList(config, "messages.info-format", DEFAULT_INFO_FORMAT),
-                colorizeList(config, "messages.info-format-other", DEFAULT_INFO_FORMAT_OTHER),
-                colorize(config, "messages.cannot-break-mailbox",
-                        "&cThis is %owner%'s mailbox! You cannot break it."),
-                colorize(config, "messages.mailbox-broken-owner",
-                        "&eYou broke your mailbox. It is no longer registered."),
-                colorize(config, "messages.mailbox-broken-admin",
-                        "&eYou broke %owner%'s mailbox (Admin bypass)."),
-                colorize(config, "messages.cannot-expand-mailbox",
-                        "&cYou cannot attach a chest to someone else's mailbox!"),
-                colorize(config, "messages.cannot-take-mail",
-                        "&cYou can only deposit mail into this container, not take items out!"),
-                colorize(config, "messages.no-permission",
-                        "&cYou do not have permission to execute this command."),
-                colorize(config, "messages.reloaded",
-                        "&aMailboxes configuration reloaded successfully!"),
-                colorizeList(config, "messages.help", DEFAULT_HELP),
-                colorizeList(config, "messages.admin-help", DEFAULT_ADMIN_HELP)
+                config.getBoolean("notifications.show-sender", true)
         );
     }
 
@@ -152,19 +133,5 @@ public record MailboxConfig(
         if (soundEnabled) {
             MessageUtils.playSound(player, soundName, soundVolume, soundPitch);
         }
-    }
-
-    private static String colorize(FileConfiguration config, String path, String defaultValue) {
-        return MessageUtils.colorize(config.getString(path, defaultValue));
-    }
-
-    private static List<String> colorizeList(FileConfiguration config, String path, List<String> defaultLines) {
-        List<String> raw = config.getStringList(path);
-        List<String> source = raw.isEmpty() ? defaultLines : raw;
-        List<String> colorized = new ArrayList<>(source.size());
-        for (String line : source) {
-            colorized.add(MessageUtils.colorize(line));
-        }
-        return Collections.unmodifiableList(colorized);
     }
 }

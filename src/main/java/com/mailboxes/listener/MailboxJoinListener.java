@@ -70,7 +70,7 @@ public class MailboxJoinListener implements Listener {
                     }
 
                     MailboxConfig cfg = mailboxManager.getConfig();
-                    String formatted = cfg.joinMessageTemplate()
+                    String formatted = MailboxConfig.JOIN_MESSAGE
                             .replace("%count%", String.valueOf(count))
                             .replace("%location%", mailbox.getPrimaryLocation().formatCoordinates());
 

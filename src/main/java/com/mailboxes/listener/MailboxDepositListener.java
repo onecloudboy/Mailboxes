@@ -196,7 +196,8 @@ public class MailboxDepositListener implements Listener {
             return;
         }
 
-        String formatted = cfg.chatMessageTemplate()
+        String template = cfg.showSender() ? MailboxConfig.CHAT_MESSAGE_WITH_SENDER : MailboxConfig.CHAT_MESSAGE;
+        String formatted = template
                 .replace("%sender%", depositor.getName())
                 .replace("%location%", mailbox.getPrimaryLocation().formatCoordinates());
         MessageUtils.sendColorized(owner, formatted);
