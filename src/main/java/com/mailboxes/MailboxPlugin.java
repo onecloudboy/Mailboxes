@@ -11,13 +11,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MailboxPlugin extends JavaPlugin {
 
-    private static MailboxPlugin instance;
     private MailboxManager mailboxManager;
 
     @Override
     public void onEnable() {
-        instance = this;
-
         saveDefaultConfig();
 
         this.mailboxManager = new MailboxManager(this);
@@ -46,10 +43,6 @@ public final class MailboxPlugin extends JavaPlugin {
             mailboxManager.save(false);
         }
         getLogger().info("Mailboxes has been disabled and data saved.");
-    }
-
-    public static MailboxPlugin getInstance() {
-        return instance;
     }
 
     public MailboxManager getMailboxManager() {

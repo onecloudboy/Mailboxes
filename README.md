@@ -8,7 +8,7 @@ A Spigot/Paper plugin (26.2) for designating storage containers as mailboxes wit
 - Sends a chat notification when another player deposits items into a mailbox while the owner is online.
 - Sends a chat notification on login when a mailbox has items inside.
 - Configurable notification cooldown and sound effects.
-- Protection against unauthorized breaking, explosions, pistons, entity block changes, hopper extraction, and optional item removal (`prevent-mail-theft`).
+- Protection against unauthorized breaking, explosions, pistons, entity block changes, hopper extraction, and item removal (`prevent-mail-theft`, enabled by default).
 - Admin support for setting, inspecting, and removing other players' mailboxes.
 - Persistent YAML storage (`mailboxes.yml`).
 
@@ -36,7 +36,7 @@ Requires Java 25+.
 mvn clean package
 ```
 
-Output JAR: `target/mailboxes-1.0.2-26.2.jar`
+Output JAR: `target/mailboxes-1.0.3-26.2.jar`
 
 ## Installation
 

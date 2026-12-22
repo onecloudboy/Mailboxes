@@ -35,7 +35,7 @@ protection:
   prevent-explosions: true
   prevent-pistons: true
   prevent-hopper-extraction: true
-  prevent-mail-theft: false
+  prevent-mail-theft: true
 
 # Allowed container types for mailboxes
 allowed-containers:
@@ -62,7 +62,6 @@ allowed-containers:
 
 # Messages
 messages:
-  prefix: "&8[&6Mailbox&8] "
   must-be-player: "&cOnly in-game players can use this command."
   not-looking-at-container: "&cYou must look at a valid storage container within 5 blocks!"
   container-type-not-allowed: "&cThis type of container cannot be used as a mailbox."

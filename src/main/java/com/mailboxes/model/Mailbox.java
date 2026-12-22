@@ -1,15 +1,14 @@
 package com.mailboxes.model;
 
-import com.mailboxes.MailboxPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -36,10 +35,6 @@ public class Mailbox {
     private final BlockLocation primaryLocation;
     private volatile BlockLocation secondaryLocation;
     private final long createdAt;
-
-    public Mailbox(UUID ownerUuid, BlockLocation primaryLocation) {
-        this(ownerUuid, primaryLocation, null, System.currentTimeMillis());
-    }
 
     public Mailbox(UUID ownerUuid, BlockLocation primaryLocation, BlockLocation secondaryLocation, long createdAt) {
         this.ownerUuid = Objects.requireNonNull(ownerUuid, "ownerUuid cannot be null");
@@ -68,29 +63,27 @@ public class Mailbox {
         return createdAt;
     }
 
-    public boolean containsLocation(BlockLocation location) {
-        if (location == null) {
+    public boolean containsLocation(Location location) {
+        if (location == null || location.getWorld() == null) {
             return false;
         }
-        if (primaryLocation.equals(location)) {
+        String worldKey = BlockLocation.normalizeWorldName(location.getWorld().getName());
+        int x = location.getBlockX();
+        int y = location.getBlockY();
+        int z = location.getBlockZ();
+        if (primaryLocation.matches(worldKey, x, y, z)) {
             return true;
         }
         BlockLocation sec = secondaryLocation;
-        return sec != null && sec.equals(location);
+        return sec != null && sec.matches(worldKey, x, y, z);
     }
 
-    public boolean containsBlock(Block block) {
-        if (block == null) {
-            return false;
+    private static Inventory getContainerInventory(World world, int x, int y, int z) {
+        BlockState state = world.getBlockAt(x, y, z).getState();
+        if (state instanceof Container container) {
+            return container.getInventory();
         }
-        return containsLocation(BlockLocation.fromBlock(block));
-    }
-
-    public boolean containsLocation(Location location) {
-        if (location == null) {
-            return false;
-        }
-        return containsLocation(BlockLocation.fromLocation(location));
+        return null;
     }
 
     public Inventory getInventoryIfLoaded() {
@@ -99,37 +92,31 @@ public class Mailbox {
             return null;
         }
 
-        int chunkX = primaryLocation.getX() >> 4;
-        int chunkZ = primaryLocation.getZ() >> 4;
-        if (!world.isChunkLoaded(chunkX, chunkZ)) {
+        int x = primaryLocation.getX();
+        int y = primaryLocation.getY();
+        int z = primaryLocation.getZ();
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
             return null;
         }
 
-        Block block = primaryLocation.toBlock();
-        if (block == null) {
-            return null;
-        }
-
-        BlockState state = block.getState();
-        if (state instanceof Container container) {
-            return container.getInventory();
-        }
-
-        return null;
+        return getContainerInventory(world, x, y, z);
     }
 
     @SuppressWarnings("unchecked")
-    public CompletableFuture<Inventory> getInventoryAsync() {
+    public CompletableFuture<Inventory> getInventoryAsync(Plugin plugin) {
         World world = primaryLocation.getWorld();
         if (world == null) {
             return CompletableFuture.completedFuture(null);
         }
 
-        int chunkX = primaryLocation.getX() >> 4;
-        int chunkZ = primaryLocation.getZ() >> 4;
+        int x = primaryLocation.getX();
+        int y = primaryLocation.getY();
+        int z = primaryLocation.getZ();
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
 
         if (world.isChunkLoaded(chunkX, chunkZ)) {
-            return CompletableFuture.completedFuture(getInventoryIfLoaded());
+            return CompletableFuture.completedFuture(getContainerInventory(world, x, y, z));
         }
 
         if (GET_CHUNK_AT_ASYNC_METHOD != null) {
@@ -140,11 +127,7 @@ public class Mailbox {
                     if (chunk == null) {
                         return null;
                     }
-                    Block block = primaryLocation.toBlock();
-                    if (block != null && block.getState() instanceof Container container) {
-                        return container.getInventory();
-                    }
-                    return null;
+                    return getContainerInventory(world, x, y, z);
                 }).exceptionally(ex -> null);
             } catch (Exception ignored) {
             }
@@ -157,7 +140,7 @@ public class Mailbox {
                     fallback.complete(null);
                     return;
                 }
-                fallback.complete(getInventoryIfLoaded());
+                fallback.complete(getContainerInventory(world, x, y, z));
             } catch (Exception e) {
                 fallback.complete(null);
             }
@@ -166,7 +149,6 @@ public class Mailbox {
         if (Bukkit.isPrimaryThread()) {
             loadTask.run();
         } else {
-            MailboxPlugin plugin = MailboxPlugin.getInstance();
             if (plugin != null && plugin.isEnabled()) {
                 Bukkit.getScheduler().runTask(plugin, loadTask);
             } else {
@@ -174,48 +156,6 @@ public class Mailbox {
             }
         }
         return fallback;
-    }
-
-    public Inventory getInventory() {
-        Inventory inv = getInventoryIfLoaded();
-        if (inv != null) {
-            return inv;
-        }
-
-        World world = primaryLocation.getWorld();
-        if (world == null) {
-            return null;
-        }
-
-        int chunkX = primaryLocation.getX() >> 4;
-        int chunkZ = primaryLocation.getZ() >> 4;
-        if (!world.isChunkLoaded(chunkX, chunkZ) && !world.loadChunk(chunkX, chunkZ, false)) {
-            return null;
-        }
-
-        Block block = primaryLocation.toBlock();
-        if (block != null && block.getState() instanceof Container container) {
-            return container.getInventory();
-        }
-
-        return null;
-    }
-
-    public boolean hasItems() {
-        Inventory inventory = getInventory();
-        if (inventory == null) {
-            return false;
-        }
-        for (ItemStack item : inventory.getContents()) {
-            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public int countItems() {
-        return countItemsInInventory(getInventory());
     }
 
     public static int countItemsInInventory(Inventory inventory) {
@@ -234,11 +174,11 @@ public class Mailbox {
 
     public String getContainerTypeName() {
         World world = primaryLocation.getWorld();
-        if (world != null && world.isChunkLoaded(primaryLocation.getX() >> 4, primaryLocation.getZ() >> 4)) {
-            Block block = primaryLocation.toBlock();
-            if (block != null) {
-                return block.getType().name();
-            }
+        int x = primaryLocation.getX();
+        int y = primaryLocation.getY();
+        int z = primaryLocation.getZ();
+        if (world != null && world.isChunkLoaded(x >> 4, z >> 4)) {
+            return world.getBlockAt(x, y, z).getType().name();
         }
         return "CONTAINER";
     }

@@ -46,15 +46,6 @@ public final class MessageUtils {
     }
 
     /**
-     * Safely sends a colored message to a command sender (player or console).
-     */
-    public static void sendMessage(CommandSender sender, String message) {
-        if (sender != null && message != null && !message.isEmpty()) {
-            sender.sendMessage(colorize(message));
-        }
-    }
-
-    /**
      * Sends an already-colorized message without re-parsing '&' codes.
      */
     public static void sendColorized(CommandSender sender, String colorizedMessage) {

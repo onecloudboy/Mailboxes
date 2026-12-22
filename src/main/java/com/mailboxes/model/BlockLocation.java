@@ -5,9 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -16,6 +14,7 @@ import java.util.Objects;
 public final class BlockLocation {
 
     private final String worldName;
+    private final String worldKey;
     private final int x;
     private final int y;
     private final int z;
@@ -23,10 +22,30 @@ public final class BlockLocation {
 
     public BlockLocation(String worldName, int x, int y, int z) {
         this.worldName = Objects.requireNonNull(worldName, "worldName cannot be null");
+        this.worldKey = normalizeWorldName(worldName);
         this.x = x;
         this.y = y;
         this.z = z;
-        this.cachedHash = Objects.hash(worldName.toLowerCase(Locale.ROOT), x, y, z);
+        this.cachedHash = computeHash(this.worldKey, x, y, z);
+    }
+
+    public static String normalizeWorldName(String worldName) {
+        int len = worldName.length();
+        for (int i = 0; i < len; i++) {
+            char c = worldName.charAt(i);
+            if ((c >= 'A' && c <= 'Z') || c > 127) {
+                return worldName.toLowerCase(Locale.ROOT);
+            }
+        }
+        return worldName;
+    }
+
+    private static int computeHash(String normalizedWorldName, int x, int y, int z) {
+        int result = normalizedWorldName.hashCode();
+        result = 31 * result + x;
+        result = 31 * result + y;
+        result = 31 * result + z;
+        return result;
     }
 
     public static BlockLocation fromLocation(Location location) {
@@ -42,6 +61,14 @@ public final class BlockLocation {
 
     public String getWorldName() {
         return worldName;
+    }
+
+    public String getWorldKey() {
+        return worldKey;
+    }
+
+    public boolean matches(String normalizedWorldName, int x, int y, int z) {
+        return this.x == x && this.y == y && this.z == z && this.worldKey.equals(normalizedWorldName);
     }
 
     public int getX() {
@@ -60,41 +87,12 @@ public final class BlockLocation {
         return Bukkit.getWorld(worldName);
     }
 
-    public Location toLocation() {
-        World world = getWorld();
-        if (world == null) {
-            return null;
-        }
-        return new Location(world, x, y, z);
-    }
-
-    public Block toBlock() {
-        Location loc = toLocation();
-        return loc != null ? loc.getBlock() : null;
-    }
-
-    public Map<String, Object> serialize() {
-        Map<String, Object> map = new HashMap<>();
-        map.put("world", worldName);
-        map.put("x", x);
-        map.put("y", y);
-        map.put("z", z);
-        return map;
-    }
-
-    public static BlockLocation deserialize(Map<String, Object> map) {
-        if (map == null || !map.containsKey("world") || !map.containsKey("x") || !map.containsKey("y") || !map.containsKey("z")) {
-            return null;
-        }
-        String world = (String) map.get("world");
-        int x = ((Number) map.get("x")).intValue();
-        int y = ((Number) map.get("y")).intValue();
-        int z = ((Number) map.get("z")).intValue();
-        return new BlockLocation(world, x, y, z);
+    public static String formatCoordinates(String worldName, int x, int y, int z) {
+        return "[" + x + ", " + y + ", " + z + " in " + worldName + "]";
     }
 
     public String formatCoordinates() {
-        return String.format("[%d, %d, %d in %s]", x, y, z, worldName);
+        return formatCoordinates(worldName, x, y, z);
     }
 
     @Override
@@ -102,7 +100,7 @@ public final class BlockLocation {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         BlockLocation that = (BlockLocation) o;
-        return x == that.x && y == that.y && z == that.z && worldName.equalsIgnoreCase(that.worldName);
+        return x == that.x && y == that.y && z == that.z && worldKey.equals(that.worldKey);
     }
 
     @Override

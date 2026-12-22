@@ -9,6 +9,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
@@ -33,23 +34,18 @@ public class MailboxStorage {
         this.tempFile = new File(plugin.getDataFolder(), "mailboxes.yml.tmp");
     }
 
-    private void ensureFileExists() {
-        if (!dataFile.exists()) {
-            try {
-                File parent = dataFile.getParentFile();
-                if (parent != null && !parent.exists()) {
-                    parent.mkdirs();
-                }
-                dataFile.createNewFile();
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not create mailboxes.yml file!", e);
-            }
+    private void ensureParentDirExists() {
+        File parent = dataFile.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
         }
     }
 
     public Map<UUID, Mailbox> loadMailboxes() {
         synchronized (saveLock) {
-            ensureFileExists();
+            if (!dataFile.exists()) {
+                return new HashMap<>();
+            }
             FileConfiguration config = YamlConfiguration.loadConfiguration(dataFile);
             Map<UUID, Mailbox> mailboxes = new HashMap<>();
 
@@ -100,11 +96,11 @@ public class MailboxStorage {
 
     public void saveMailboxes(Map<UUID, Mailbox> mailboxes, long revision) {
         synchronized (saveLock) {
-            if (revision < lastSavedRevision) {
+            if (revision <= lastSavedRevision) {
                 return;
             }
 
-            ensureFileExists();
+            ensureParentDirExists();
 
             YamlConfiguration yaml = new YamlConfiguration();
 
@@ -130,25 +126,20 @@ public class MailboxStorage {
 
             try {
                 yaml.save(tempFile);
-                Files.move(tempFile.toPath(), dataFile.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                lastSavedRevision = revision;
-            } catch (IOException atomicEx) {
                 try {
+                    Files.move(tempFile.toPath(), dataFile.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException atomicEx) {
                     Files.move(tempFile.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    lastSavedRevision = revision;
-                } catch (IOException e) {
-                    plugin.getLogger().log(Level.SEVERE, "Failed to save mailboxes.yml!", e);
-                    try {
-                        Files.deleteIfExists(tempFile.toPath());
-                    } catch (IOException ignored) {
-                    }
+                }
+                lastSavedRevision = revision;
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to save mailboxes.yml!", e);
+                try {
+                    Files.deleteIfExists(tempFile.toPath());
+                } catch (IOException ignored) {
                 }
             }
         }
-    }
-
-    public void saveMailboxes(Map<UUID, Mailbox> mailboxes) {
-        saveMailboxes(mailboxes, System.nanoTime());
     }
 }

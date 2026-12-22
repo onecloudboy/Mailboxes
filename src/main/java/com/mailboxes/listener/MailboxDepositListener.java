@@ -1,11 +1,11 @@
 package com.mailboxes.listener;
 
 import com.mailboxes.MailboxPlugin;
+import com.mailboxes.config.MailboxConfig;
 import com.mailboxes.manager.MailboxManager;
 import com.mailboxes.model.Mailbox;
 import com.mailboxes.util.MessageUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -49,6 +49,11 @@ public class MailboxDepositListener implements Listener {
             return;
         }
 
+        MailboxConfig cfg = mailboxManager.getConfig();
+        if (getEligibleOnlineOwner(mailbox, cfg) == null) {
+            return;
+        }
+
         InventoryAction action = event.getAction();
         Inventory clicked = event.getClickedInventory();
 
@@ -75,7 +80,8 @@ public class MailboxDepositListener implements Listener {
                 case SWAP_WITH_CURSOR: {
                     ItemStack cursor = event.getCursor();
                     if (cursor != null && !cursor.getType().isAir()) {
-                        ItemStack beforeSlot = event.getCurrentItem() != null ? event.getCurrentItem().clone() : null;
+                        ItemStack current = event.getCurrentItem();
+                        ItemStack beforeSlot = (current != null && !current.getType().isAir()) ? current.clone() : null;
                         scheduleSlotSwapVerification(mailbox, player, event.getSlot(), beforeSlot);
                     }
                     break;
@@ -87,7 +93,8 @@ public class MailboxDepositListener implements Listener {
                             ? player.getInventory().getItem(hotbarBtn)
                             : player.getInventory().getItemInOffHand();
                     if (hotbarItem != null && !hotbarItem.getType().isAir()) {
-                        ItemStack beforeSlot = event.getCurrentItem() != null ? event.getCurrentItem().clone() : null;
+                        ItemStack current = event.getCurrentItem();
+                        ItemStack beforeSlot = (current != null && !current.getType().isAir()) ? current.clone() : null;
                         scheduleSlotSwapVerification(mailbox, player, event.getSlot(), beforeSlot);
                     }
                     break;
@@ -112,6 +119,10 @@ public class MailboxDepositListener implements Listener {
 
         Mailbox mailbox = mailboxOpt.get();
         if (player.getUniqueId().equals(mailbox.getOwnerUuid())) {
+            return;
+        }
+
+        if (getEligibleOnlineOwner(mailbox, mailboxManager.getConfig()) == null) {
             return;
         }
 
@@ -161,6 +172,18 @@ public class MailboxDepositListener implements Listener {
         });
     }
 
+    private Player getEligibleOnlineOwner(Mailbox mailbox, MailboxConfig cfg) {
+        UUID ownerUuid = mailbox.getOwnerUuid();
+        Player owner = Bukkit.getPlayer(ownerUuid);
+        if (owner == null || !owner.isOnline()) {
+            return null;
+        }
+        if (mailboxManager.isOnCooldown(ownerUuid, cfg.cooldownSeconds())) {
+            return null;
+        }
+        return owner;
+    }
+
     private void notifyOwner(Mailbox mailbox, Player depositor) {
         UUID ownerUuid = mailbox.getOwnerUuid();
         Player owner = Bukkit.getPlayer(ownerUuid);
@@ -168,27 +191,15 @@ public class MailboxDepositListener implements Listener {
             return;
         }
 
-        FileConfiguration config = plugin.getConfig();
-        int cooldownSeconds = config.getInt("notifications.cooldown-seconds", 5);
-        if (!mailboxManager.canNotify(ownerUuid, cooldownSeconds)) {
+        MailboxConfig cfg = mailboxManager.getConfig();
+        if (!mailboxManager.canNotify(ownerUuid, cfg.cooldownSeconds())) {
             return;
         }
 
-        String template = config.getString("notifications.chat-message", "&a&l[Mailbox] &eYou have mail!");
-        if (config.getBoolean("notifications.show-sender", true)) {
-            template += config.getString("notifications.sender-suffix", " &7(from &f%sender%&7)");
-        }
-
-        String formatted = MessageUtils.colorize(template)
+        String formatted = cfg.chatMessageTemplate()
                 .replace("%sender%", depositor.getName())
                 .replace("%location%", mailbox.getPrimaryLocation().formatCoordinates());
         MessageUtils.sendColorized(owner, formatted);
-
-        if (config.getBoolean("notifications.sound.enabled", true)) {
-            String soundName = config.getString("notifications.sound.name", "block.note_block.bell");
-            float volume = (float) config.getDouble("notifications.sound.volume", 1.0);
-            float pitch = (float) config.getDouble("notifications.sound.pitch", 1.2);
-            MessageUtils.playSound(owner, soundName, volume, pitch);
-        }
+        cfg.playNotificationSound(owner);
     }
 }

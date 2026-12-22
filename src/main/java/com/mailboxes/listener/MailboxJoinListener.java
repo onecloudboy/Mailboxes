@@ -1,11 +1,11 @@
 package com.mailboxes.listener;
 
 import com.mailboxes.MailboxPlugin;
+import com.mailboxes.config.MailboxConfig;
 import com.mailboxes.manager.MailboxManager;
 import com.mailboxes.model.Mailbox;
 import com.mailboxes.util.MessageUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -39,17 +39,19 @@ public class MailboxJoinListener implements Listener {
         }
 
         Mailbox mailbox = mailboxOpt.get();
-        FileConfiguration config = plugin.getConfig();
-        long delayTicks = config.getLong("notifications.join-delay-ticks", 30L);
+        long delayTicks = mailboxManager.getConfig().joinDelayTicks();
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!mailboxManager.isMailboxActive(mailbox)) {
+                return;
+            }
             Player onlinePlayer = Bukkit.getPlayer(playerUuid);
             if (onlinePlayer == null || !onlinePlayer.isOnline()) {
                 return;
             }
 
-            mailbox.getInventoryAsync().thenAccept(inventory -> {
-                if (inventory == null) {
+            mailbox.getInventoryAsync(plugin).thenAccept(inventory -> {
+                if (inventory == null || !mailboxManager.isMailboxActive(mailbox) || inventory.isEmpty()) {
                     return;
                 }
 
@@ -58,27 +60,29 @@ public class MailboxJoinListener implements Listener {
                     return;
                 }
 
-                Bukkit.getScheduler().runTask(plugin, () -> {
+                Runnable notifyTask = () -> {
+                    if (!mailboxManager.isMailboxActive(mailbox)) {
+                        return;
+                    }
                     Player target = Bukkit.getPlayer(playerUuid);
                     if (target == null || !target.isOnline()) {
                         return;
                     }
 
-                    String template = config.getString("notifications.join-message",
-                            "&a&l[Mailbox] &eYou have mail waiting in your mailbox! &7(&f%count%&7 items pending)");
-                    String formatted = MessageUtils.colorize(template)
+                    MailboxConfig cfg = mailboxManager.getConfig();
+                    String formatted = cfg.joinMessageTemplate()
                             .replace("%count%", String.valueOf(count))
                             .replace("%location%", mailbox.getPrimaryLocation().formatCoordinates());
 
                     MessageUtils.sendColorized(target, formatted);
+                    cfg.playNotificationSound(target);
+                };
 
-                    if (config.getBoolean("notifications.sound.enabled", true)) {
-                        String soundName = config.getString("notifications.sound.name", "block.note_block.bell");
-                        float volume = (float) config.getDouble("notifications.sound.volume", 1.0);
-                        float pitch = (float) config.getDouble("notifications.sound.pitch", 1.2);
-                        MessageUtils.playSound(target, soundName, volume, pitch);
-                    }
-                });
+                if (Bukkit.isPrimaryThread()) {
+                    notifyTask.run();
+                } else {
+                    Bukkit.getScheduler().runTask(plugin, notifyTask);
+                }
             });
         }, delayTicks);
     }

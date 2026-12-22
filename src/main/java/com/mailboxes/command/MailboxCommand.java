@@ -1,31 +1,33 @@
 package com.mailboxes.command;
 
 import com.mailboxes.MailboxPlugin;
+import com.mailboxes.config.MailboxConfig;
 import com.mailboxes.manager.MailboxManager;
 import com.mailboxes.model.BlockLocation;
 import com.mailboxes.model.Mailbox;
 import com.mailboxes.util.MessageUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.StringUtil;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -47,8 +49,13 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
     private final MailboxPlugin plugin;
     private final MailboxManager mailboxManager;
 
-    private static final List<String> SUBCOMMANDS = Arrays.asList("set", "remove", "info", "help");
-    private static final List<String> PLAYER_TARGET_SUBCOMMANDS = Arrays.asList("set", "create", "remove", "unset", "delete", "info");
+    private static final List<String> SUBCOMMANDS = List.of("set", "remove", "info", "help");
+    private static final List<String> ADMIN_SUBCOMMANDS = List.of("set", "remove", "info", "help", "reload");
+    private static final Set<String> PLAYER_TARGET_SUBCOMMANDS = Set.of("set", "create", "remove", "unset", "delete", "info");
+
+    private static final String STATUS_MAIL_SELF = MessageUtils.colorize("&aYou have mail waiting!");
+    private static final String STATUS_MAIL_OTHER = MessageUtils.colorize("&aMail waiting");
+    private static final String STATUS_EMPTY = MessageUtils.colorize("&7Empty");
 
     private record TargetPlayer(UUID uuid, String name) {
     }
@@ -60,88 +67,88 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        FileConfiguration config = plugin.getConfig();
+        MailboxConfig cfg = mailboxManager.getConfig();
 
-        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
-            sendHelp(sender);
+        if (args.length == 0) {
+            sendHelp(sender, cfg);
             return true;
         }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
-
-        if (sub.equals("reload")) {
-            if (!sender.hasPermission("mailbox.admin")) {
-                MessageUtils.sendMessage(sender, config.getString("messages.no-permission", "&cYou do not have permission to execute this command."));
-                return true;
-            }
-
-            plugin.reloadConfig();
-            mailboxManager.reloadAllowedContainers();
-            MessageUtils.clearSoundCache();
-            MessageUtils.sendMessage(sender, config.getString("messages.reloaded", "&aMailboxes configuration reloaded successfully!"));
-            return true;
-        }
-
         String targetArg = args.length >= 2 ? args[1] : null;
 
         switch (sub) {
+            case "reload":
+                if (!sender.hasPermission("mailbox.admin")) {
+                    MessageUtils.sendColorized(sender, cfg.noPermission());
+                    return true;
+                }
+                plugin.reloadConfig();
+                mailboxManager.reloadConfig();
+                MessageUtils.sendColorized(sender, mailboxManager.getConfig().reloaded());
+                break;
+
             case "set":
             case "create":
-                handleSet(sender, targetArg);
+                handleSet(sender, cfg, targetArg);
                 break;
 
             case "remove":
             case "unset":
             case "delete":
-                handleRemove(sender, targetArg);
+                handleRemove(sender, cfg, targetArg);
                 break;
 
             case "info":
-                handleInfo(sender, targetArg);
+                handleInfo(sender, cfg, targetArg);
                 break;
 
+            case "help":
             default:
-                sendHelp(sender);
+                sendHelp(sender, cfg);
                 break;
         }
 
         return true;
     }
 
-    private void handleSet(CommandSender sender, String targetArg) {
-        FileConfiguration config = plugin.getConfig();
-
+    private void handleSet(CommandSender sender, MailboxConfig cfg, String targetArg) {
         if (!(sender instanceof Player player)) {
-            MessageUtils.sendMessage(sender, config.getString("messages.must-be-player", "&cOnly in-game players can use this command."));
+            MessageUtils.sendColorized(sender, cfg.mustBePlayer());
             return;
         }
 
-        TargetPlayer target = resolveCommandTarget(sender, targetArg);
+        TargetPlayer target = resolveCommandTarget(sender, cfg, targetArg);
         if (target == null) {
             return;
         }
 
         boolean isSelf = target.uuid().equals(player.getUniqueId());
 
+        Location eyeLoc = player.getEyeLocation();
         RayTraceResult rayTrace = player.getWorld().rayTraceBlocks(
-                player.getEyeLocation(),
-                player.getEyeLocation().getDirection(),
+                eyeLoc,
+                eyeLoc.getDirection(),
                 5.0,
                 FluidCollisionMode.NEVER,
                 true
         );
 
         Block targetBlock = rayTrace != null ? rayTrace.getHitBlock() : null;
-
-        if (targetBlock == null || !(targetBlock.getState() instanceof Container)) {
-            MessageUtils.sendMessage(player, config.getString("messages.not-looking-at-container",
-                    "&cYou must look at a valid storage container within 5 blocks!"));
+        if (targetBlock == null || targetBlock.getType().isAir()) {
+            MessageUtils.sendColorized(player, cfg.notLookingAtContainer());
             return;
         }
 
-        if (!mailboxManager.isContainerAllowed(targetBlock.getType())) {
-            MessageUtils.sendMessage(player, config.getString("messages.container-type-not-allowed",
-                    "&cThis type of container cannot be used as a mailbox."));
+        boolean allowed = mailboxManager.isContainerAllowed(targetBlock.getType());
+        BlockState state = targetBlock.getState();
+        if (!(state instanceof Container)) {
+            MessageUtils.sendColorized(player, cfg.notLookingAtContainer());
+            return;
+        }
+
+        if (!allowed) {
+            MessageUtils.sendColorized(player, cfg.containerTypeNotAllowed());
             return;
         }
 
@@ -149,46 +156,41 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
         if (existing.isPresent()) {
             if (existing.get().getOwnerUuid().equals(target.uuid())) {
                 if (isSelf) {
-                    MessageUtils.sendMessage(player, config.getString("messages.already-claimed-by-you",
-                            "&eThis container is already your mailbox!"));
+                    MessageUtils.sendColorized(player, cfg.alreadyClaimedByYou());
                 } else {
-                    String template = config.getString("messages.already-claimed-by-target",
-                            "&eThis container is already %player%'s mailbox!");
-                    MessageUtils.sendColorized(player, MessageUtils.colorize(template).replace("%player%", target.name()));
+                    MessageUtils.sendColorized(player, cfg.alreadyClaimedByTarget().replace("%player%", target.name()));
                 }
                 return;
-            } else {
-                MessageUtils.sendMessage(player, config.getString("messages.already-claimed",
-                        "&cThis container is already registered as a mailbox by another player!"));
-                return;
             }
+            MessageUtils.sendColorized(player, cfg.alreadyClaimed());
+            return;
         }
 
-        boolean registered = mailboxManager.registerMailbox(target.uuid(), targetBlock);
+        boolean registered = mailboxManager.registerMailbox(target.uuid(), targetBlock, state);
         if (registered) {
-            String coords = BlockLocation.fromBlock(targetBlock).formatCoordinates();
+            String coords = BlockLocation.formatCoordinates(
+                    targetBlock.getWorld().getName(),
+                    targetBlock.getX(),
+                    targetBlock.getY(),
+                    targetBlock.getZ()
+            );
             String successMsg;
             if (isSelf) {
-                successMsg = MessageUtils.colorize(config.getString("messages.mailbox-set",
-                        "&aYour mailbox has been set at &e%location%&a."))
-                        .replace("%location%", coords);
+                successMsg = cfg.mailboxSet().replace("%location%", coords);
             } else {
-                successMsg = MessageUtils.colorize(config.getString("messages.mailbox-set-other",
-                        "&aMailbox for &e%player% &ahas been set at &e%location%&a."))
+                successMsg = cfg.mailboxSetOther()
                         .replace("%player%", target.name())
                         .replace("%location%", coords);
             }
             MessageUtils.sendColorized(player, successMsg);
             MessageUtils.playSound(player, "entity.player.levelup", 1.0f, 1.5f);
         } else {
-            MessageUtils.sendMessage(player, config.getString("messages.already-claimed",
-                    "&cThis container could not be registered as a mailbox."));
+            MessageUtils.sendColorized(player, cfg.alreadyClaimed());
         }
     }
 
-    private void handleRemove(CommandSender sender, String targetArg) {
-        FileConfiguration config = plugin.getConfig();
-        TargetPlayer target = resolveCommandTarget(sender, targetArg);
+    private void handleRemove(CommandSender sender, MailboxConfig cfg, String targetArg) {
+        TargetPlayer target = resolveCommandTarget(sender, cfg, targetArg);
         if (target == null) {
             return;
         }
@@ -198,31 +200,20 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
 
         if (removed) {
             if (isSelf) {
-                MessageUtils.sendMessage(sender, config.getString("messages.mailbox-removed",
-                        "&eYour mailbox has been removed."));
+                MessageUtils.sendColorized(sender, cfg.mailboxRemoved());
             } else {
-                String template = config.getString("messages.mailbox-removed-other",
-                        "&eMailbox for &f%player% &ehas been removed.");
-                MessageUtils.sendColorized(sender, MessageUtils.colorize(template).replace("%player%", target.name()));
+                MessageUtils.sendColorized(sender, cfg.mailboxRemovedOther().replace("%player%", target.name()));
             }
             if (sender instanceof Player player) {
                 MessageUtils.playSound(player, "block.chest.close", 1.0f, 1.0f);
             }
         } else {
-            if (isSelf) {
-                MessageUtils.sendMessage(sender, config.getString("messages.no-mailbox-found",
-                        "&cYou do not have a mailbox registered. Use &e/mailbox set &cwhile looking at a container."));
-            } else {
-                String template = config.getString("messages.no-mailbox-found-other",
-                        "&c%player% does not have a mailbox registered.");
-                MessageUtils.sendColorized(sender, MessageUtils.colorize(template).replace("%player%", target.name()));
-            }
+            sendNoMailboxFound(sender, cfg, target, isSelf);
         }
     }
 
-    private void handleInfo(CommandSender sender, String targetArg) {
-        FileConfiguration config = plugin.getConfig();
-        TargetPlayer target = resolveCommandTarget(sender, targetArg);
+    private void handleInfo(CommandSender sender, MailboxConfig cfg, String targetArg) {
+        TargetPlayer target = resolveCommandTarget(sender, cfg, targetArg);
         if (target == null) {
             return;
         }
@@ -231,57 +222,29 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
         Optional<Mailbox> mailboxOpt = mailboxManager.getMailboxByOwner(target.uuid());
 
         if (mailboxOpt.isEmpty()) {
-            if (isSelf) {
-                MessageUtils.sendMessage(sender, config.getString("messages.no-mailbox-found",
-                        "&cYou do not have a mailbox registered. Use &e/mailbox set &cwhile looking at a container."));
-            } else {
-                String template = config.getString("messages.no-mailbox-found-other",
-                        "&c%player% does not have a mailbox registered.");
-                MessageUtils.sendColorized(sender, MessageUtils.colorize(template).replace("%player%", target.name()));
-            }
+            sendNoMailboxFound(sender, cfg, target, isSelf);
             return;
         }
 
         Mailbox mailbox = mailboxOpt.get();
-        mailbox.getInventoryAsync().thenAccept(inventory -> {
+        mailbox.getInventoryAsync(plugin).thenAccept(inventory -> {
             Runnable sendInfoTask = () -> {
+                if (!mailboxManager.isMailboxActive(mailbox)) {
+                    return;
+                }
                 if (sender instanceof Player player && !player.isOnline()) {
                     return;
                 }
 
+                MailboxConfig liveCfg = mailboxManager.getConfig();
                 int itemCount = Mailbox.countItemsInInventory(inventory);
-                String statusText = itemCount > 0 ? (isSelf ? "&aYou have mail waiting!" : "&aMail waiting") : "&7Empty";
-                String status = MessageUtils.colorize(statusText);
+                String status = itemCount > 0 ? (isSelf ? STATUS_MAIL_SELF : STATUS_MAIL_OTHER) : STATUS_EMPTY;
                 String typeName = mailbox.getContainerTypeName();
                 String locationStr = mailbox.getPrimaryLocation().formatCoordinates();
-
-                List<String> lines;
-                if (isSelf) {
-                    lines = config.getStringList("messages.info-format");
-                    if (lines.isEmpty()) {
-                        lines = Arrays.asList(
-                                "&6==== Your Mailbox ====",
-                                "&7Location: &e%location%",
-                                "&7Container Type: &e%type%",
-                                "&7Items Inside: &e%count% items",
-                                "&7Status: %status%"
-                        );
-                    }
-                } else {
-                    lines = config.getStringList("messages.info-format-other");
-                    if (lines.isEmpty()) {
-                        lines = Arrays.asList(
-                                "&6==== %player%'s Mailbox ====",
-                                "&7Location: &e%location%",
-                                "&7Container Type: &e%type%",
-                                "&7Items Inside: &e%count% items",
-                                "&7Status: %status%"
-                        );
-                    }
-                }
+                List<String> lines = isSelf ? liveCfg.infoFormat() : liveCfg.infoFormatOther();
 
                 for (String line : lines) {
-                    String formatted = MessageUtils.colorize(line)
+                    String formatted = line
                             .replace("%player%", target.name())
                             .replace("%location%", locationStr)
                             .replace("%type%", typeName)
@@ -299,27 +262,31 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
         });
     }
 
-    private TargetPlayer resolveCommandTarget(CommandSender sender, String targetArg) {
-        FileConfiguration config = plugin.getConfig();
+    private void sendNoMailboxFound(CommandSender sender, MailboxConfig cfg, TargetPlayer target, boolean isSelf) {
+        if (isSelf) {
+            MessageUtils.sendColorized(sender, cfg.noMailboxFound());
+        } else {
+            MessageUtils.sendColorized(sender, cfg.noMailboxFoundOther().replace("%player%", target.name()));
+        }
+    }
 
+    private TargetPlayer resolveCommandTarget(CommandSender sender, MailboxConfig cfg, String targetArg) {
         if (targetArg == null || targetArg.isEmpty()) {
             if (!(sender instanceof Player player)) {
-                MessageUtils.sendMessage(sender, config.getString("messages.must-be-player", "&cOnly in-game players can use this command."));
+                MessageUtils.sendColorized(sender, cfg.mustBePlayer());
                 return null;
             }
             return new TargetPlayer(player.getUniqueId(), player.getName());
         }
 
         if (!sender.hasPermission("mailbox.admin")) {
-            MessageUtils.sendMessage(sender, config.getString("messages.no-permission", "&cYou do not have permission to execute this command."));
+            MessageUtils.sendColorized(sender, cfg.noPermission());
             return null;
         }
 
         Optional<TargetPlayer> resolved = findKnownPlayer(targetArg);
         if (resolved.isEmpty()) {
-            String template = config.getString("messages.player-not-found",
-                    "&cPlayer &e%player% &cwas not found (they must have joined the server before).");
-            MessageUtils.sendColorized(sender, MessageUtils.colorize(template).replace("%player%", targetArg));
+            MessageUtils.sendColorized(sender, cfg.playerNotFound().replace("%player%", targetArg));
             return null;
         }
 
@@ -352,34 +319,14 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
         return Optional.empty();
     }
 
-    private void sendHelp(CommandSender sender) {
-        FileConfiguration config = plugin.getConfig();
-        List<String> helpLines = config.getStringList("messages.help");
-        if (helpLines.isEmpty()) {
-            helpLines = Arrays.asList(
-                    "&6==== Mailbox Commands ====",
-                    "&e/mailbox set &7- Designate the container you are looking at as your mailbox.",
-                    "&e/mailbox remove &7- Remove your existing mailbox designation.",
-                    "&e/mailbox info &7- Check the location and contents of your mailbox."
-            );
-        }
-
-        for (String line : helpLines) {
-            MessageUtils.sendMessage(sender, line);
+    private void sendHelp(CommandSender sender, MailboxConfig cfg) {
+        for (String line : cfg.help()) {
+            MessageUtils.sendColorized(sender, line);
         }
 
         if (sender.hasPermission("mailbox.admin")) {
-            List<String> adminLines = config.getStringList("messages.admin-help");
-            if (adminLines.isEmpty()) {
-                adminLines = Arrays.asList(
-                        "&e/mailbox set <player> &7- Set another player's mailbox (Admin).",
-                        "&e/mailbox remove <player> &7- Remove another player's mailbox (Admin).",
-                        "&e/mailbox info <player> &7- Inspect another player's mailbox (Admin).",
-                        "&e/mailbox reload &7- Reload plugin configuration (Admin)."
-                );
-            }
-            for (String line : adminLines) {
-                MessageUtils.sendMessage(sender, line);
+            for (String line : cfg.adminHelp()) {
+                MessageUtils.sendColorized(sender, line);
             }
         }
     }
@@ -387,19 +334,21 @@ public class MailboxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> completions = new ArrayList<>(SUBCOMMANDS);
-            if (sender.hasPermission("mailbox.admin")) {
-                completions.add("reload");
-            }
+            List<String> completions = sender.hasPermission("mailbox.admin") ? ADMIN_SUBCOMMANDS : SUBCOMMANDS;
             return StringUtil.copyPartialMatches(args[0], completions, new ArrayList<>());
         }
 
         if (args.length == 2 && sender.hasPermission("mailbox.admin") && PLAYER_TARGET_SUBCOMMANDS.contains(args[0].toLowerCase(Locale.ROOT))) {
-            List<String> playerNames = new ArrayList<>();
+            String prefix = args[1];
+            List<String> matches = new ArrayList<>();
             for (Player online : Bukkit.getOnlinePlayers()) {
-                playerNames.add(online.getName());
+                String name = online.getName();
+                if (StringUtil.startsWithIgnoreCase(name, prefix)) {
+                    matches.add(name);
+                }
             }
-            return StringUtil.copyPartialMatches(args[1], playerNames, new ArrayList<>());
+            Collections.sort(matches, String.CASE_INSENSITIVE_ORDER);
+            return matches;
         }
 
         return Collections.emptyList();
