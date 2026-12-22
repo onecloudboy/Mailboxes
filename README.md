@@ -40,7 +40,7 @@ Output JAR: `target/mailboxes-1.0.3-26.2.jar`
 
 ## Installation
 
-1. Download the [latest JAR](https://github.com/onecloudboy/Mailboxes/releases/latest/download/mailboxes-1.0.2-26.2.jar).
+1. Download the [latest JAR](https://github.com/onecloudboy/Mailboxes/releases/latest/download/mailboxes-1.0.3-26.2.jar).
 2. Copy the JAR into your server's `plugins/` directory.
 3. Start or restart the server.
 4. Edit `plugins/Mailboxes/config.yml` as needed and run `/mailbox reload`.
